@@ -17,3 +17,4 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 - Raised the minimum patched versions of dnspython and Black. Existing aiohttp, certifi and PyMongo pins already satisfy the dependency alert thresholds.
 - Required a school email OTP before mass-invite redemption and guarded account linking against concurrent verification.
+- Apply Debian security updates for OpenSSL, Zstandard and shadow-utils in runtime image builds.

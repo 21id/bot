@@ -2,8 +2,8 @@
 # build stage and copied as-is into a slim runtime stage without compilers.
 # Pinned to linux/amd64 as the production target.
 # For reproducible builds, pin the base image by digest, e.g.:
-# FROM --platform=linux/amd64 python:3.14-slim@sha256:<digest>
-FROM --platform=linux/amd64 python:3.14-slim AS build-image
+# FROM --platform=linux/amd64 python:3.14-slim-trixie@sha256:<digest>
+FROM --platform=linux/amd64 python:3.14-slim-trixie AS build-image
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -22,15 +22,16 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 # ^ pip isn't needed at runtime, and its vendored deps (bom.cdx.json) get flagged
 
-FROM --platform=linux/amd64 python:3.14-slim AS run-image
+FROM --platform=linux/amd64 python:3.14-slim-trixie AS run-image
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
 
-# Refreshing system CA bundle (emSign CA removal), base image may lag behind
+# Refresh the CA bundle and apply Debian security fixes even if the base image lags.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends --only-upgrade ca-certificates \
+ && apt-get install -y --no-install-recommends --only-upgrade \
+    ca-certificates libssl3t64 libzstd1 login.defs openssl openssl-provider-legacy passwd \
  && rm -rf /var/lib/apt/lists/*
 
 # Base image's system pip isn't used at runtime (app runs from /opt/venv), and it
