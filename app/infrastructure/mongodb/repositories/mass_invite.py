@@ -1,3 +1,5 @@
+from datetime import datetime, UTC
+
 from app.infrastructure.mongodb.client import MongoClient
 
 
@@ -7,7 +9,7 @@ class MassInviteRepository:
     def __init__(self, client: MongoClient | None) -> None:
         """Initialize Mass-invite Repository."""
         # Params check
-        if not all([client]):
+        if client is None:
             raise ValueError("MongoDB client is required")
 
         self.collection = client.mass_invite()
@@ -23,13 +25,19 @@ class MassInviteRepository:
     async def mark_used(self, token: str, nickname: str, telegram_id: int) -> bool:
         """Atomically bind nickname to Telegram id, False if already used."""
         result = await self.collection.update_one(
-            {"_id": token, f"used_by.{nickname}": {"$exists": False}},
+            {
+                "_id": token,
+                "nicknames": nickname,
+                "expires_at": {"$gt": datetime.now(UTC)},
+                f"used_by.{nickname}": {"$exists": False},
+            },
             {"$set": {f"used_by.{nickname}": telegram_id}},
         )
         return result.modified_count == 1
 
-    async def unmark_used(self, token: str, nickname: str) -> None:
+    async def unmark_used(self, token: str, nickname: str, telegram_id: int) -> None:
         """Release nickname of the link, so it can be redeemed again."""
         await self.collection.update_one(
-            {"_id": token}, {"$unset": {f"used_by.{nickname}": ""}}
+            {"_id": token, f"used_by.{nickname}": telegram_id},
+            {"$unset": {f"used_by.{nickname}": ""}},
         )

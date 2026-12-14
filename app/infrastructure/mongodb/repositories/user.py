@@ -52,9 +52,17 @@ class UserRepository:
         else:
             return await self.collection.insert_one(user_data)
 
-    async def update(self, user_id: str, update: dict[str, Any]) -> UpdateResult:
-        """Updating user."""
-        return await self.collection.update_one({"_id": ObjectId(user_id)}, update)
+    async def update(
+        self,
+        user_id: str,
+        update: dict[str, Any],
+        *,
+        conditions: dict[str, object] | None = None,
+    ) -> UpdateResult:
+        """Update a user if optional preconditions still hold."""
+        return await self.collection.update_one(
+            {"_id": ObjectId(user_id), **(conditions or {})}, update
+        )
 
     async def remove_community(self, community_id: str) -> None:
         """Remove one community from all profiles."""

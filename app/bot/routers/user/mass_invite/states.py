@@ -7,3 +7,4 @@ class MassInviteStates(StatesGroup):
     collecting = State()
     welcome_message = State()
     nickname = State()
+    verification = State()

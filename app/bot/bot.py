@@ -24,7 +24,9 @@ async def main(botapi_token: str, container: Container) -> None:
 
     storage = RedisStorage(redis=container.redis, state_ttl=86400, data_ttl=86400)
 
-    dispatcher = Dispatcher(storage=storage)
+    dispatcher = Dispatcher(
+        storage=storage, events_isolation=storage.create_isolation()
+    )
     dispatcher.update.middleware(ErrorMiddleware(admin_id=container.admin_id))
     dispatcher.update.middleware(I18nMiddleware(i18n_core))
     bot = Bot(token=botapi_token)

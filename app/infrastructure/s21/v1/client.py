@@ -1,11 +1,10 @@
 import asyncio
-from typing import Callable
+from typing import Any, AsyncContextManager, Callable, Never
 from urllib.parse import quote
 
 from app.infrastructure.s21.v1.models.auth.credentials import Credentials
 from app.infrastructure.s21.v1.models.auth.session import Session
 from app.infrastructure.s21.v1.models.errors.client_error import S21ClientError
-from app.infrastructure.s21.v1.models.responses.error import ErrorResponseDTO
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
 from app.infrastructure.s21.v1.models.responses.student_workstation import (
     ParticipantWorkstationV1DTO,
@@ -13,7 +12,7 @@ from app.infrastructure.s21.v1.models.responses.student_workstation import (
 
 import sentry_sdk
 from aiohttp import ClientSession, ClientResponse, ClientTimeout
-from pydantic import ValidationError
+from yarl import URL
 
 RETRYABLE_STATUSES = (500, 502, 503, 504)
 
@@ -34,17 +33,25 @@ class S21APIClient:
         if not all([base_url, auth_url]):
             raise ValueError("base_url and auth_url of API is required")
 
-        # API urls security check
-        if not base_url.startswith("https://") or not auth_url.startswith("https://"):
+        # Links with embedded credentials, query strings or fragments are invalid bases.
+        urls = (URL(base_url), URL(auth_url))
+        if any(
+            url.scheme != "https"
+            or not url.host
+            or url.user is not None
+            or url.query_string
+            or url.fragment
+            for url in urls
+        ):
             raise ValueError(
                 "base_url and auth_url should be secure (use https protocol)"
             )
 
         # Setting API params
-        self.base_url = base_url
+        self.base_url = base_url.rstrip("/")
 
         # Setting auth params
-        self.auth_url = auth_url
+        self.auth_url = auth_url.rstrip("/")
         self.auth_realm = auth_realm
         self.credentials = credentials
         self.session = session
@@ -117,9 +124,9 @@ class S21APIClient:
 
     async def request(  # noqa: C901
         self,
-        func: Callable,
+        func: Callable[..., AsyncContextManager[ClientResponse]],
         url: str,
-        body: dict | None,
+        body: dict[str, Any] | None,
         base_url: str | None = None,
         retryable: bool = True,
         retry_5xx: bool = True,
@@ -136,19 +143,32 @@ class S21APIClient:
         if not url:
             raise ValueError("url is required")
 
-        # Add base URL, if url doesn't start with base_url
-        if not url.startswith(base_url):
-            if not url[0] == "/":
-                url = "/" + url
-            url = f"{base_url}{url}"
+        configured = URL(self.base_url)
+        base = URL(base_url)
+        target = URL(url)
+        if not target.absolute and not target.scheme:
+            target = URL(f"{str(base).rstrip('/')}/{url.lstrip('/')}")
+        if (
+            base.origin() != configured.origin()
+            or not target.absolute
+            or target.origin() != configured.origin()
+            or target.user is not None
+        ):
+            raise ValueError("URL must use the configured API origin")
 
+        if self.session is None:
+            raise S21ClientError(support_details="School 21 API session is unavailable")
         access_token = self.session.access_token
         headers = {
             "accept": "*/*",
             "Authorization": f"Bearer {access_token}",
         }
 
-        kwargs = {"url": url, "headers": headers}
+        kwargs: dict[str, Any] = {
+            "url": target,
+            "headers": headers,
+            "allow_redirects": False,
+        }
         if body is not None:
             kwargs["data"] = body
 
@@ -167,9 +187,8 @@ class S21APIClient:
                 func, url, body, base_url=base_url, retryable=False, retry_5xx=retry_5xx
             )
 
-        # Catching Forbidden error
-        if response.status == 403:
-            self.handle_error(await self._json_or_text(response), response)
+        if response.status == 403 or 300 <= response.status < 400:
+            self.handle_error(response)
 
         # Retrying request once after 5xx error
         if response.status in RETRYABLE_STATUSES and retry_5xx:
@@ -177,7 +196,6 @@ class S21APIClient:
                 category="s21api",
                 level="warning",
                 message=f"Retrying {response.status} request",
-                data={"url": url},
             )
             await asyncio.sleep(0.5)
             return await self.request(
@@ -201,7 +219,7 @@ class S21APIClient:
     async def post(
         self,
         url: str,
-        body: dict | None,
+        body: dict[str, Any] | None,
         retryable: bool = True,
         base_url: str | None = None,
     ) -> ClientResponse:
@@ -215,26 +233,8 @@ class S21APIClient:
         )
 
     @staticmethod
-    async def _json_or_text(response: ClientResponse) -> dict | str:
-        """Parse response body as JSON, falling back to raw text."""
-        try:
-            return await response.json(content_type=None)
-        except ValueError:
-            return await response.text()
-
-    @staticmethod
-    def handle_error(data: dict | str, response: ClientResponse) -> None:
-        """Raising an exception, if ErrorResponseDTO or other has been returned."""
-        # Try to cast data into error response DTO, otherwise - just string data
-        try:
-            error = ErrorResponseDTO(**data)
-            error_msg = (
-                f"\nS21API Exception UUID: {error.exceptionUUID}, Status:"
-                f" {error.status}, Message: {error.message}"
-            )
-        except TypeError, ValidationError:
-            error_msg = str(data)
-
+    def handle_error(response: ClientResponse) -> Never:
+        """Report an upstream HTTP error without exposing response data."""
         status = response.status
         if status == 429:
             message = (
@@ -248,11 +248,11 @@ class S21APIClient:
                 "it may be one-time error.\n\nIf error persists - contact @megaplov"
             )
         else:
-            message = f"❗️Error response code: {status}\nError message: {error_msg}"
+            message = f"❗️Error response code: {status}"
 
         raise S21ClientError(
             client_message=message,
-            support_details={"data": data, "status": status, "url": str(response.url)},
+            support_details={"status": status},
         )
 
     # -------- AUTH --------
@@ -261,7 +261,7 @@ class S21APIClient:
         """Refresh session (refresh token first, then password), once per expiry."""
         async with self._login_lock:
             # Another coroutine has already refreshed the session
-            if self.session.access_token != expired_token:
+            if self.session is None or self.session.access_token != expired_token:
                 return
 
             try:
@@ -269,14 +269,13 @@ class S21APIClient:
                     refresh_token=self.session.refresh_token
                 )
                 return
-            except S21ClientError as e:
+            except S21ClientError:
                 if not self.credentials:
                     raise
                 sentry_sdk.add_breadcrumb(
                     category="s21api",
                     level="warning",
                     message="Refresh token grant failed, using password",
-                    data={"details": str(e.support_details)},
                 )
 
             self.session = await self.login(
@@ -320,7 +319,9 @@ class S21APIClient:
                 notify_user=False,
             )
 
-        async with self._get_http().post(url=url, data=body) as response:
+        async with self._get_http().post(
+            url=url, data=body, allow_redirects=False
+        ) as response:
             # We're not using ErrorResponseDTO because it's separate service (built
             # on OIDC, not S21 API)
             if response.status == 401:
@@ -330,8 +331,9 @@ class S21APIClient:
                 )
             elif response.status != 200:
                 raise S21ClientError(
-                    support_details=f"Unknown auth error (code {response.status}): "
-                    f"{await response.text()}",
+                    support_details={
+                        "message": f"Unknown auth error (code {response.status})"
+                    },
                     notify_user=False,
                 )
             data = await response.json()
@@ -366,7 +368,7 @@ class S21APIClient:
             return None
 
         # And if it's not "Not found" - raising an error
-        return self.handle_error(await self._json_or_text(response), response)
+        self.handle_error(response)
 
     async def get_student_workplace_by_nickname(
         self, nickname: str
@@ -389,4 +391,4 @@ class S21APIClient:
             return None
 
         # And if it's not "Not found" - raising an error
-        return self.handle_error(await self._json_or_text(response), response)
+        self.handle_error(response)

@@ -10,7 +10,7 @@ LIFETIME = timedelta(days=30)
 
 
 class MassInvite(BaseModel_):
-    """Link verifying listed students without OTP (temporary feature)."""
+    """Invite for listed students who verify their school email (temporary feature)."""
 
     model_config = ConfigDict(populate_by_name=True)
 

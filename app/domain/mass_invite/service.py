@@ -11,7 +11,7 @@ class MassInviteService:
     def __init__(self, repo: MassInviteRepository | None) -> None:
         """Initialize Mass-invite Service."""
         # Params check
-        if not all([repo]):
+        if repo is None:
             raise ValueError("Mass-invite Repository is required")
 
         self.repo = repo
@@ -49,6 +49,6 @@ class MassInviteService:
         """Bind nickname of the link to Telegram id, False if already used."""
         return await self.repo.mark_used(token, nickname, telegram_id)
 
-    async def unmark_used(self, token: str, nickname: str) -> None:
+    async def unmark_used(self, token: str, nickname: str, telegram_id: int) -> None:
         """Release nickname of the link after a failed verification."""
-        await self.repo.unmark_used(token, nickname)
+        await self.repo.unmark_used(token, nickname, telegram_id)

@@ -7,6 +7,7 @@ from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.error import ErrorResponseDTO
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
 from app.bot.utilities import reply_edit
+from app.bot.utilities.email_otp import email_otp_retry_after
 from app.bot.filters.user_verified import UserVerified
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.states import RegistrationStates
@@ -226,19 +227,8 @@ async def nickname(  # noqa: C901
 
         text = i18n.get("nickname-otp-sent", nickname=nickname_, email=student_email)
 
-        rl_key = f"rl:otp:{user_id}"
-        if not await container.redis.set(rl_key, 1, nx=True, ex=60):
-            seconds = await container.redis.ttl(rl_key)
-            text = i18n.get("rate-limited", seconds=seconds)
-            await reply_edit.answer(request, text=text, reply_markup=keyboard)
-            return
-
-        rl_nick_key = f"rl:otp-nick:{nickname_}"
-        nick_count = await container.redis.incr(rl_nick_key)
-        if nick_count == 1:
-            await container.redis.expire(rl_nick_key, 3600)
-        if nick_count > 5:
-            seconds = await container.redis.ttl(rl_nick_key)
+        seconds = await email_otp_retry_after(container, user_id, nickname_)
+        if seconds is not None:
             text = i18n.get("rate-limited", seconds=seconds)
             await reply_edit.answer(request, text=text, reply_markup=keyboard)
             return

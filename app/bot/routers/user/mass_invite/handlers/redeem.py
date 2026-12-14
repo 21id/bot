@@ -1,28 +1,26 @@
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.i18n.core import I18nContext
+from app.bot.routers.user.mass_invite.router import router
+from app.bot.routers.user.mass_invite.states import MassInviteStates
+from app.bot.routers.user.menu.keyboard import menu as menu_kb
+from app.bot.utilities.email_otp import email_otp_retry_after, mass_invite_subject
 from app.domain.mass_invite.mass_invite import NICKNAME_RE
 from app.domain.user.status import StudentStatus
 from app.domain.user.user import User
 from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
-from app.bot.routers.user.mass_invite.router import router
-from app.bot.routers.user.mass_invite.states import MassInviteStates
-from app.bot.routers.user.menu.keyboard import menu as menu_kb
-from app.bot.i18n.core import I18nContext
 
-from aiogram import F, Bot
-from aiogram.types import Message
+from aiogram import F
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
+from aiogram.types import Message
 
 
-@router.message(
-    CommandStart(deep_link=True, magic=F.args.startswith("mi_")),
-    F.chat.type == "private",
-)
+@router.message(CommandStart(deep_link=True, magic=F.args.startswith("mi_")))
 async def redeem_link(
     message: Message,
     command: CommandObject,
@@ -30,7 +28,10 @@ async def redeem_link(
     container: Container,
     i18n: I18nContext,
 ) -> None:
-    """Open mass-invite link and ask for the nickname."""
+    """Open a mass-invite link and ask for the nickname."""
+    if message.from_user is None or command.args is None:
+        return
+
     user = await container.user_service.get_by_telegram_id(message.from_user.id)
     if user and user.is_verified:
         await message.reply(
@@ -44,9 +45,8 @@ async def redeem_link(
         return
 
     await state.clear()
-    await state.set_state(MassInviteStates.nickname)
     await state.update_data(mi_token=token)
-
+    await state.set_state(MassInviteStates.nickname)
     await message.reply(i18n.get("mass-invite-prompt"))
 
 
@@ -55,91 +55,150 @@ async def redeem_nickname(  # noqa: C901
     message: Message,
     state: FSMContext,
     container: Container,
-    bot: Bot,
     i18n: I18nContext,
 ) -> None:
-    """Verify student, if his nickname is in the mass-invite link."""
-    nickname_ = message.text.strip().lower()
-    user_tg_id = message.from_user.id
+    """Send a school email challenge after checking invite eligibility."""
+    if message.text is None or message.from_user is None:
+        return
 
-    if not NICKNAME_RE.match(nickname_):
+    nickname = message.text.strip().lower()
+    if not NICKNAME_RE.fullmatch(nickname):
         await message.reply(i18n.get("mass-invite-invalid"))
         return
 
-    rl_key = f"rl:mi:{user_tg_id}"
-    count = await container.redis.incr(rl_key)
-    if count == 1:
-        await container.redis.expire(rl_key, 3600)
+    telegram_id = message.from_user.id
+    attempt_key = f"rl:mi:{telegram_id}"
+    async with container.redis.pipeline() as pipeline:
+        count, _ = await (
+            pipeline.incr(attempt_key).expire(attempt_key, 3600, nx=True).execute()
+        )
     if count > 5:
-        seconds = await container.redis.ttl(rl_key)
+        seconds = max(1, await container.redis.ttl(attempt_key))
         await message.reply(i18n.get("rate-limited", seconds=seconds))
         return
 
-    failed = i18n.get("mass-invite-failed", nickname=nickname_)
-    token: str = await state.get_value("mi_token")
-
+    token = str(await state.get_value("mi_token"))
     link = await container.mass_invite_service.get(token)
-    if not link or nickname_ not in link.nicknames or nickname_ in link.used_by:
+    failed = i18n.get("mass-invite-failed", nickname=nickname)
+    if not link or nickname not in link.nicknames or nickname in link.used_by:
         await message.reply(failed)
         return
 
-    user = await container.user_service.get_by_nickname(nickname_)
-    if user and user.is_verified and user.telegram_id != user_tg_id:
+    user = await container.user_service.get_by_nickname(nickname)
+    if user and user.is_verified:
         await message.reply(failed)
         return
 
-    if await container.user_service.telegram_id_taken(
-        user_tg_id, exclude_user_id=str(user.id) if user else None
-    ):
-        await state.clear()
-        await message.reply(i18n.get("join-invite-already-registered"))
-        return
-
-    try:
-        student = await container.s21api_client.get_student_by_nickname(nickname_)
-    except Exception as e:
-        sentry_sdk.capture_exception(e)
-        student = None
-
+    student = await container.s21api_client.get_student_by_nickname(nickname)
     if (
         not isinstance(student, ParticipantV1DTO)
         or student.status == StudentStatus.BLOCKED
+        or student.login != nickname
     ):
         await message.reply(failed)
         return
 
-    # Marked before completing, so two accounts can't redeem one nickname
-    if not await container.mass_invite_service.mark_used(token, nickname_, user_tg_id):
+    seconds = await email_otp_retry_after(container, telegram_id, nickname)
+    if seconds is not None:
+        await message.reply(i18n.get("rate-limited", seconds=seconds))
+        return
+
+    challenge = await container.verification_service.start(
+        VerificationMethod.EMAIL_OTP,
+        mass_invite_subject(telegram_id, token, nickname),
+        nickname,
+    )
+    if challenge is None:
+        await message.reply(i18n.get("nickname-email-unreachable", nickname=nickname))
+        return
+
+    await state.update_data(mi_student=student.model_dump(mode="json"))
+    await state.set_state(MassInviteStates.verification)
+    await message.reply(
+        i18n.get(
+            "nickname-otp-sent",
+            nickname=nickname,
+            email=f"{nickname}@student.21-school.ru",
+        )
+    )
+
+
+@router.message(StateFilter(MassInviteStates.verification))
+async def redeem_code(  # noqa: C901
+    message: Message,
+    state: FSMContext,
+    container: Container,
+    i18n: I18nContext,
+) -> None:
+    """Redeem the invite only after the student proves email ownership."""
+    if message.from_user is None:
+        return
+    if (
+        message.text is None
+        or len(message.text) != 6
+        or not message.text.isascii()
+        or not message.text.isdecimal()
+    ):
+        await message.reply(i18n.get("verification-invalid-format"))
+        return
+
+    student = ParticipantV1DTO.model_validate(await state.get_value("mi_student"))
+    nickname = student.login
+    telegram_id = message.from_user.id
+    token = str(await state.get_value("mi_token"))
+    result = await container.verification_service.check(
+        VerificationMethod.EMAIL_OTP,
+        mass_invite_subject(telegram_id, token, nickname),
+        message.text,
+    )
+    if not result or result.remaining < 0:
+        await state.set_state(MassInviteStates.nickname)
+        await message.reply(i18n.get("verification-exhausted", nickname=nickname))
+        return
+    if not result.passed:
+        await message.reply(
+            i18n.get(
+                "verification-wrong-code", code=message.text, remaining=result.remaining
+            )
+        )
+        return
+
+    link = await container.mass_invite_service.get(token)
+    user = await container.user_service.get_by_nickname(nickname)
+    failed = i18n.get("mass-invite-failed", nickname=nickname)
+    if (
+        not link
+        or (user and user.is_verified)
+        or await container.user_service.telegram_id_taken(
+            telegram_id, exclude_user_id=user.id if user else None
+        )
+        or not await container.mass_invite_service.mark_used(
+            token, nickname, telegram_id
+        )
+    ):
+        await state.clear()
         await message.reply(failed)
         return
 
     if not user:
-        user = User(**student.model_dump(), is_verified=True, telegram_id=user_tg_id)
+        user = User(**student.model_dump(), is_verified=True, telegram_id=telegram_id)
 
     try:
         await container.verification_service.complete(
-            user, VerificationMethod.MASS_INVITE, user_tg_id, details={"link": token}
+            user, VerificationMethod.MASS_INVITE, telegram_id
         )
     except Exception as e:
         sentry_sdk.capture_exception(e)
-        # Releasing nickname, so student can retry without manual fix
-        await container.mass_invite_service.unmark_used(token, nickname_)
+        await container.mass_invite_service.unmark_used(token, nickname, telegram_id)
+        await state.set_state(MassInviteStates.nickname)
         await message.reply(failed)
         return
 
-    try:
-        campus = user.campus.short_name if user.campus else "-"
-        local_text = f"NEW {user.nickname} ({user.wave_name}, {campus}) via mass-invite"
-        await bot.send_message(container.admin_id, local_text)
-    except TelegramAPIError as e:
-        sentry_sdk.capture_exception(e)
-
     await state.clear()
     await message.reply(
-        i18n.get("mass-invite-success", nickname=nickname_),
+        i18n.get("mass-invite-success", nickname=nickname),
         reply_markup=menu_kb.get(i18n),
     )
-
     if link.welcome_message:
         try:
             await message.answer(link.welcome_message, parse_mode=ParseMode.HTML)

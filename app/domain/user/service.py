@@ -3,6 +3,7 @@ from typing import AsyncGenerator
 
 from app.domain.user.errors import DuplicateUserError
 from app.domain.user.user import User
+from app.domain.verification.method import VerificationMethod
 from app.domain.verification.record import VerificationRecord
 from app.infrastructure.mongodb.repositories.user import UserRepository
 
@@ -106,6 +107,12 @@ class UserService:
             user: Stored user.
             record: Completed verification, appended to user's verifications.
         """
+        conditions: dict[str, object] = {}
+        if record.method != VerificationMethod.MIGRATION_OTP:
+            conditions["$or"] = [
+                {"is_verified": {"$ne": True}},
+                {"telegram_id": record.telegram_id},
+            ]
         try:
             result = await self.repo.update(
                 user.id,
@@ -118,13 +125,16 @@ class UserService:
                     },
                     "$push": {"verifications": record.model_dump()},
                 },
+                conditions=conditions,
             )
         except DuplicateKeyError as e:
-            raise DuplicateUserError(support_details=str(e.details)) from e
+            raise DuplicateUserError() from e
 
         # Return update status
         if not result.acknowledged:
-            raise Exception("Could not verify user in database")
+            raise RuntimeError("Could not verify user in database")
+        if not result.matched_count:
+            raise DuplicateUserError()
 
     async def set_language(self, user_id: str, language: str) -> None:
         """Persist the user's chosen locale to the database."""

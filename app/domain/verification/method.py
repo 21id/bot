@@ -7,6 +7,6 @@ class VerificationMethod(StrEnum):
     EMAIL_OTP = "email_otp"
     INVITE = "invite"
     MIGRATION_OTP = "migration_otp"
-    # Temporary: owner-made link with a list of nicknames, no OTP
+    # Temporary: email OTP through an owner-created link
     MASS_INVITE = "mass_invite"
     # FACE_ID = "face_id" - add here together with its provider

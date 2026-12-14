@@ -9,6 +9,7 @@ from app.bot.routers.user.mass_invite.handlers.create import (
     welcome_message,
 )
 from app.bot.routers.user.mass_invite.handlers.redeem import (
+    redeem_code,
     redeem_link,
     redeem_nickname,
 )
@@ -112,9 +113,7 @@ async def _redeem(container, redis, bot, i18n, payload: str, nickname: str):
         i18n=i18n,
     )
     msg = _message(nickname, TG_ID)
-    await redeem_nickname(
-        message=msg, state=state, container=container, bot=bot, i18n=i18n
-    )
+    await redeem_nickname(message=msg, state=state, container=container, i18n=i18n)
     return start, msg, state
 
 
@@ -123,17 +122,29 @@ async def test_owner_creates_student_redeems(container, redis, bot, i18n, user_s
     payload = await _create_link(container, redis, bot, i18n, "JDoe, other, b@d")
     assert payload.startswith("mi_")
 
-    _, msg, state = await _redeem(container, redis, bot, i18n, payload, " JDOE ")
+    _, _, state = await _redeem(container, redis, bot, i18n, payload, " JDOE ")
+
+    assert await state.get_state() == MassInviteStates.verification.state
+    assert await user_service.get_by_telegram_id(TG_ID) is None
+    assert not (await container.mass_invite_service.get(payload[3:])).used_by
+    mailed = container.mail_client.send_from_template.await_args.kwargs
+    assert mailed["to"] == "jdoe@student.21-school.ru"
+
+    code = mailed["context"]["code"]
+    wrong = "000000" if code != "000000" else "111111"
+    await redeem_code(_message(wrong, TG_ID), state, container, i18n)
+    assert await user_service.get_by_telegram_id(TG_ID) is None
+
+    msg = _message(code, TG_ID)
+    await redeem_code(msg, state, container, i18n)
 
     user = await user_service.get_by_telegram_id(TG_ID)
     assert user.nickname == "jdoe" and user.is_verified
     assert [v.method for v in user.verifications] == ["mass_invite"]
-    assert user.verifications[0].details == {"link": payload[3:]}
     assert msg.reply.await_args.args[0] == i18n.get(
         "mass-invite-success", nickname="jdoe"
     )
     assert await state.get_state() is None
-    assert "mass-invite" in bot.send_message.await_args.args[1]
     link = await container.mass_invite_service.get(payload[3:])
     assert link.used_by == {"jdoe": TG_ID}
     assert link.welcome_message is None
@@ -147,7 +158,10 @@ async def test_welcome_message_sent_after_redeem(
     welcome = "<b>Rules</b>: be nice. Chat: https://t.me/example"
     payload = await _create_link(container, redis, bot, i18n, "jdoe", welcome=welcome)
 
-    _, msg, _ = await _redeem(container, redis, bot, i18n, payload, "jdoe")
+    _, _, state = await _redeem(container, redis, bot, i18n, payload, "jdoe")
+    code = container.mail_client.send_from_template.await_args.kwargs["context"]["code"]
+    msg = _message(code, TG_ID)
+    await redeem_code(msg, state, container, i18n)
 
     assert msg.answer.await_args.args[0] == welcome
     assert msg.answer.await_args.kwargs["parse_mode"] == "HTML"
