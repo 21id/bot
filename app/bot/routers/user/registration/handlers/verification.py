@@ -37,15 +37,15 @@ async def code_verification(  # noqa: C901
     i18n: I18nContext,
 ) -> None:
     """Validation of OTP code stored in State context."""
-    student_serialized: dict = await state.get_value("student")
-    student = ParticipantV1DTO(**student_serialized)
-
-    response_otp_code: str = message.text
+    if message.from_user is None or message.text is None:
+        return
+    student = ParticipantV1DTO.model_validate(await state.get_value("student"))
+    response_otp_code = message.text
 
     try:
-        user_from_db_serialized: dict = await state.get_value("user")
+        user_from_db_serialized = await state.get_value("user")
         if user_from_db_serialized:
-            user_from_db = User(**user_from_db_serialized)
+            user_from_db = User.model_validate(user_from_db_serialized)
         else:
             user_from_db = None
     except Exception as e:
@@ -66,10 +66,10 @@ async def code_verification(  # noqa: C901
         if not result or result.remaining < 0:
             text = i18n.get("verification-exhausted", nickname=student.login)
 
-            is_joining_chat = await state.get_value("is_joining_chat")
-            if is_joining_chat:
+            chat_id = None
+            if await state.get_value("is_joining_chat"):
                 text += i18n.get("verification-exhausted-join-extra")
-                chat_id: int = int(await state.get_value("chat_id"))
+                chat_id = await state.get_value("chat_id")
 
             await state.set_state(RegistrationStates.nickname)
             await state.set_data({})
@@ -78,10 +78,10 @@ async def code_verification(  # noqa: C901
 
             await message.reply(text, reply_markup=keyboard)
 
-            if is_joining_chat:
+            if chat_id is not None:
                 try:
                     await bot(
-                        DeclineChatJoinRequest(chat_id=chat_id, user_id=user_tg_id)
+                        DeclineChatJoinRequest(chat_id=int(chat_id), user_id=user_tg_id)
                     )
                 except TelegramAPIError as e:
                     sentry_sdk.capture_exception(e)
@@ -114,16 +114,6 @@ async def code_verification(  # noqa: C901
             )
             return
 
-        is_joining_chat: bool = await state.get_value("is_joining_chat")
-        if is_joining_chat:
-            chat_id: int = int(await state.get_value("chat_id"))
-            try:
-                await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
-            except TelegramAPIError as e:
-                sentry_sdk.capture_exception(e)
-                local_text = i18n.get("verification-join-error")
-                await message.answer(local_text)
-
         if user_from_db:
             user = user_from_db
         else:
@@ -136,11 +126,16 @@ async def code_verification(  # noqa: C901
             user, VerificationMethod.EMAIL_OTP, user_tg_id
         )
 
+        joined_chat = False
+        if await state.get_value("is_joining_chat"):
+            joined_chat = await _approve_pending_join(
+                message, bot, state, container, user, i18n
+            )
         try:
             campus = user.campus.short_name if user.campus else "-"
             local_text = f"NEW {user.nickname} ({user.wave_name}, {campus})"
-            if is_joining_chat:
-                chat_title: str = await state.get_value("chat_title")
+            if joined_chat:
+                chat_title = await state.get_value("chat_title")
                 local_text += f" && joins {chat_title}"
             await bot.send_message(container.admin_id, local_text)
         except TelegramAPIError as e:
@@ -151,3 +146,34 @@ async def code_verification(  # noqa: C901
         await state.clear()
 
     await message.reply(text, reply_markup=keyboard)
+
+
+async def _approve_pending_join(
+    message: Message,
+    bot: Bot,
+    state: FSMContext,
+    container: Container,
+    user: User,
+    i18n: I18nContext,
+) -> bool:
+    # Verify first so the membership update can find the persisted student.
+    pending_chat_id = await state.get_value("chat_id")
+    user_tg_id = user.telegram_id
+    if pending_chat_id is None or user_tg_id is None:
+        return False
+    chat_id = int(pending_chat_id)
+    chat = await container.chat_service.get_by_telegram_id(chat_id)
+    if not chat or not chat.allows(user.parallel):
+        try:
+            await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
+        except TelegramAPIError as e:
+            sentry_sdk.capture_exception(e)
+        await message.answer(i18n.get("verification-join-error"))
+        return False
+
+    try:
+        return await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
+    except TelegramAPIError as e:
+        sentry_sdk.capture_exception(e)
+        await message.answer(i18n.get("verification-join-error"))
+        return False

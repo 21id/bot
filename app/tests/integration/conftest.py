@@ -2,6 +2,7 @@ import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bootstrap import Container
+from app.infrastructure.auth_channel.channel import AuthChannel
 from app.domain.user.service import UserService
 from app.domain.verification.service import VerificationService
 from app.infrastructure.mongodb import migrations
@@ -110,6 +111,7 @@ def container(
         s21api_client=AsyncMock(),
         mail_client=mailer,
         redis=redis,
+        auth_channel=AuthChannel(redis, "k" * 32),
         mongo=migrated_mongo,
         admin_id=999,
     )

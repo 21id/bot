@@ -180,7 +180,7 @@ async def nickname(  # noqa: C901
             chat_title = await state.get_value("chat_title")
             chat = await container.chat_service.get_by_telegram_id(chat_id)
 
-            if chat is None:
+            if chat is None or not chat.is_configured:
                 try:
                     await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
                 except TelegramAPIError as e:
@@ -193,9 +193,7 @@ async def nickname(  # noqa: C901
                 await reply_edit.answer(request, text=text, answer_=True)
                 acceptance_requirements = True
             else:
-                acceptance_requirements = (
-                    student.parallelName == "Core program" and chat.core_allowed
-                ) or (student.parallelName != "Core program" and chat.intensive_allowed)
+                acceptance_requirements = chat.allows(student.parallelName)
 
             if not acceptance_requirements:
                 try:

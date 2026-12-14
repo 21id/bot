@@ -55,3 +55,9 @@ class UserRepository:
     async def update(self, user_id: str, update: dict[str, Any]) -> UpdateResult:
         """Updating user."""
         return await self.collection.update_one({"_id": ObjectId(user_id)}, update)
+
+    async def remove_community(self, community_id: str) -> None:
+        """Remove one community from all profiles."""
+        await self.collection.update_many(
+            {"communities": community_id}, {"$pull": {"communities": community_id}}
+        )

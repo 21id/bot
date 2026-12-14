@@ -26,7 +26,7 @@ async def join_request(  # noqa: C901
     chat = await container.chat_service.get_by_telegram_id(chat_id)
 
     # Chat isn't registered in 21ID - decline request and notify user
-    if chat is None:
+    if chat is None or not chat.is_configured:
         try:
             await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             await bot.send_message(
@@ -40,11 +40,7 @@ async def join_request(  # noqa: C901
 
     if user and user.is_verified:
         # If user can't be accepted due to chat settings - deny his request
-        acceptance_requirements = (
-            user.parallel != "Core program" and chat.intensive_allowed
-        ) or (user.parallel == "Core program" and chat.core_allowed)
-
-        if not acceptance_requirements:
+        if not chat.allows(user.parallel):
             try:
                 await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             except TelegramAPIError as e:

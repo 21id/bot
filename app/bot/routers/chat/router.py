@@ -7,7 +7,7 @@ def register_sub_routers() -> Router:
     """Importing all needed sub-routers to add them into users router."""
     from app.bot.routers.chat import admins, join
 
-    routers = [admins.register_filters(), join.register_filters()]
+    routers = [admins.register_filters(), join.router]
 
     router.include_routers(*routers)
 
@@ -24,5 +24,7 @@ def register_filters() -> Router:
 
     router.message.filter(is_chat)
     router.callback_query.filter(is_chat)
+    router.chat_member.filter(is_chat)
+    router.my_chat_member.filter(is_chat)
 
     return router

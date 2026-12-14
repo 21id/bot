@@ -8,6 +8,7 @@ def register_sub_routers() -> Router:
     from app.bot.routers.user import (
         registration,
         approve_join,
+        auth_approve,
         search,
         invite,
         menu,
@@ -17,6 +18,7 @@ def register_sub_routers() -> Router:
 
     routers = [
         approve_join.router,
+        auth_approve.router,
         registration.router.register_filters(),
         menu.router.register_filters(),
         migration.router.register_filters(),

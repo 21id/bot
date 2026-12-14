@@ -18,9 +18,15 @@ async def menu(
     request: Message | CallbackQuery, container: Container, i18n: I18nContext
 ) -> None:
     """Show main menu."""
-    user = await container.user_service.get_by_telegram_id(request.from_user.id)
+    sender = request.from_user
+    if sender is None:
+        return
+
+    user = await container.user_service.get_by_telegram_id(sender.id)
+    if user is None:
+        return
 
     text = i18n.get("menu-greeting", nickname=user.nickname)
-    keyboard = menu_kb.get(i18n)
+    keyboard = menu_kb.get(i18n, is_admin=sender.id == container.admin_id)
 
     await reply_edit.answer(request, text=text, reply_markup=keyboard)

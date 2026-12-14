@@ -25,6 +25,7 @@ async def main(
     smtp_sender: str,
     redis_host: str,
     redis_password: str,
+    auth_channel_secret: str,
 ) -> None:
     """Logging in School 21 API and starting the Telegram bot."""
     # Parameters check
@@ -44,6 +45,8 @@ async def main(
         raise Exception("Mongo URI and DB name are required")
     if not all([redis_host, redis_password]):
         raise Exception("Redis host and password are required")
+    if len((auth_channel_secret or "").encode()) < 32:
+        raise Exception("Auth channel secret (min. 32 bytes) is required")
     if not all([templates_basedir]):
         raise Exception("Templates base directory is required")
     if not all([smtp_host, smtp_port, smtp_login, smtp_password, smtp_sender]):
@@ -65,6 +68,7 @@ async def main(
         smtp_sender=smtp_sender,
         redis_host=redis_host,
         redis_password=redis_password,
+        auth_channel_secret=auth_channel_secret,
         admin_id=admin_id,
     )
 
@@ -102,6 +106,7 @@ if __name__ == "__main__":
     smtp_sender_ = getenv("SMTP_SENDER")
     redis_host_ = getenv("REDIS_HOST")
     redis_password_ = getenv("REDIS_PASSWORD")
+    auth_channel_secret_ = getenv("AUTH_CHANNEL_SECRET")
 
     asyncio.run(
         main(
@@ -122,5 +127,6 @@ if __name__ == "__main__":
             smtp_sender=smtp_sender_,
             redis_host=redis_host_,
             redis_password=redis_password_,
+            auth_channel_secret=auth_channel_secret_,
         )
     )

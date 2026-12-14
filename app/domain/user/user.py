@@ -34,6 +34,7 @@ class User(BaseModel_):
 
     # Linked Telegram account (identity is id, not telegram_id)
     telegram_id: int | None = None
+    communities: list[str] = Field(default_factory=list)
 
     # Optional fields for verified user
     name: Optional[str] = None

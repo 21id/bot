@@ -3,8 +3,15 @@ from aiogram import Dispatcher
 
 def register_handlers(dispatcher: Dispatcher) -> None:
     """Importing all needed sub-routers to add them into dispatcher."""
-    from app.bot.routers import default, user, chat
+    from app.bot.routers import admin, user
+    from app.bot.routers.chat.router import register_sub_routers as register_chat_routers
+    from app.bot.routers.default.router import router as default_router
 
-    routers = [default.router, user.register_sub_routers(), chat.register_sub_routers()]
+    routers = [
+        admin.register_filters(),
+        default_router,
+        user.register_sub_routers(),
+        register_chat_routers(),
+    ]
 
     dispatcher.include_routers(*routers)

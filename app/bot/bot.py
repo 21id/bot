@@ -1,6 +1,8 @@
+import asyncio
 from pathlib import Path
 
 from app.bootstrap import Container
+from app.infrastructure.auth_channel.consumer import AuthRequestConsumer
 from app.bot.middlewares.error_handler import ErrorMiddleware
 from app.bot.routers import register_handlers
 from app.bot.i18n.core import I18nCore
@@ -29,10 +31,15 @@ async def main(botapi_token: str, container: Container) -> None:
 
     register_handlers(dispatcher)
 
+    consumer = AuthRequestConsumer(container=container, bot=bot)
+    consumer_task = asyncio.create_task(consumer.run())
+
     try:
         print("Started polling")
         await dispatcher.start_polling(bot, container=container)
     finally:
+        consumer_task.cancel()
+        await asyncio.gather(consumer_task, return_exceptions=True)
         await bot.session.close()
         await container.s21api_client.close()
         await container.mail_client.close()

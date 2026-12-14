@@ -9,7 +9,7 @@ from pydantic import Field
 class Chat(BaseModel_):
     """Telegram chat model, for settings of join requests."""
 
-    id: Annotated[str | PyObjectId, OmitIfNone()] = Field(alias="_id", default=None)
+    id: Annotated[PyObjectId | None, OmitIfNone()] = Field(alias="_id", default=None)
 
     chat_id: int
 
@@ -18,6 +18,7 @@ class Chat(BaseModel_):
     description: Optional[str] = None
 
     # Status for chat join policy
+    is_configured: bool = True
     intensive_allowed: bool = False
     core_allowed: bool = True
 
@@ -32,3 +33,9 @@ class Chat(BaseModel_):
 
     # Boolean value, which when set to True - marks that chat is a public community
     is_public: Optional[bool] = False
+
+    def allows(self, parallel: str | None) -> bool:
+        """Check whether the chat admits students from this track."""
+        return self.is_configured and (
+            self.core_allowed if parallel == "Core program" else self.intensive_allowed
+        )

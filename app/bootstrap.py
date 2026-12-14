@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.infrastructure.auth_channel.channel import AuthChannel
 from app.domain.chat.service import ChatService
 from app.infrastructure.mongodb import migrations
 from app.infrastructure.mongodb.client import MongoClient
@@ -30,6 +31,7 @@ class Container:
     s21api_client: S21APIClient
     mail_client: MailerClient
     redis: Redis
+    auth_channel: AuthChannel
     mongo: MongoClient
     admin_id: int
     i18n_core: Any = field(default=None)
@@ -52,6 +54,7 @@ async def bootstrap(
     smtp_sender: str,
     redis_host: str,
     redis_password: str,
+    auth_channel_secret: str,
     admin_id: int,
 ) -> Container:
     """Initialize infra (database) -> repos (db mappers) -> services (providers)."""
@@ -98,7 +101,7 @@ async def bootstrap(
 
     # - - - - Services - - - -
     user_service = UserService(repo=user_repo)
-    chat_service = ChatService(repo=chat_repo)
+    chat_service = ChatService(repo=chat_repo, user_service=user_service)
     verification_service = VerificationService(
         providers=[EmailOtpProvider(mail_client=mailer), MigrationOtpProvider()],
         redis=redis,
@@ -112,6 +115,7 @@ async def bootstrap(
         s21api_client=s21api_client,
         mail_client=mailer,
         redis=redis,
+        auth_channel=AuthChannel(redis=redis, secret=auth_channel_secret),
         mongo=mongo,
         admin_id=admin_id,
     )

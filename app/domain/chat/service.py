@@ -1,23 +1,25 @@
 from typing import AsyncGenerator
 
 from app.domain.chat.chat import Chat
+from app.domain.user.service import UserService
 from app.infrastructure.mongodb.repositories.chat import ChatRepository
 
 
 class ChatService:
     """Chats service."""
 
-    def __init__(self, repo: ChatRepository | None) -> None:
+    def __init__(self, repo: ChatRepository | None, user_service: UserService) -> None:
         """Initialize Chat Service."""
         # Params check
-        if not all([repo]):
+        if repo is None:
             raise ValueError("Chat Repository is required")
 
         self.repo = repo
+        self.user_service = user_service
 
-    async def get_all(self) -> AsyncGenerator[Chat]:
+    async def get_all(self, offset: int = 0, limit: int = 0) -> AsyncGenerator[Chat]:
         """Get all chats."""
-        cursor = self.repo.get_all()
+        cursor = self.repo.get_all(offset, limit)
 
         async for document in cursor:
             if document:
@@ -43,11 +45,29 @@ class ChatService:
 
         return chat
 
-    async def upsert(self, chat: Chat) -> None:
-        """Get chat by its Telegram's chat id."""
-        chat_data = chat.model_dump()
+    async def register(
+        self, telegram_id: int, title: str | None = None, *, configured: bool = True
+    ) -> Chat:
+        """Discover a chat or explicitly enable its configured behavior."""
+        return Chat(**await self.repo.register(telegram_id, title, configured))
 
-        await self.repo.upsert(chat_data, chat.chat_id)
+    async def remove(self, telegram_id: int, expected_id: str | None = None) -> bool:
+        """Delete a chat and remove its ID from student profiles."""
+        document = await self.repo.delete(telegram_id, expected_id)
+        if document:
+            await self.user_service.remove_community_from_profiles(str(document["_id"]))
+        return document is not None
+
+    async def add_member(self, chat: Chat, user_id: str) -> None:
+        """Add a membership and discard it if the chat was removed concurrently."""
+        community_id = chat.id
+        if community_id is None:
+            raise ValueError("Chat ID is required")
+
+        await self.user_service.add_community(user_id, community_id)
+        current = await self.get_by_telegram_id(chat.chat_id)
+        if not current or current.id != community_id:
+            await self.user_service.remove_community(user_id, community_id)
 
     async def update_topic_id(self, chat_id: int, topic_id: int) -> bool:
         """Update topic id of a chat."""
