@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- Auth channel with auth-api over signed Redis Streams: push-approve with number match and OTP delivery for 21ID OAuth login.
+- Agent-development docs: `AGENTS.md`, architecture, ADRs, `mise.toml`, `.editorconfig`, CONTRIBUTING, SECURITY.
+- Owner-created mass-invite links with school email verification and optional welcome messages.
+- Community UUIDs on student profiles, automatic group discovery when the bot joins, and private chat administration at `/admin`.
+- Notification request history and temporary sending or receiving restrictions through `/notification_pause`.
+- A 21ID Web button in the main menu.
+- Unit and integration test jobs and expanded CodeQL coverage in GitHub Actions.
+
+### Security
+
+- Raised the minimum patched versions of dnspython and Black. Existing aiohttp, certifi and PyMongo pins already satisfy the dependency alert thresholds.
+- Required a school email OTP before mass-invite redemption and guarded account linking against concurrent verification.
