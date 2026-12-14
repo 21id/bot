@@ -35,6 +35,8 @@ class User(BaseModel_):
     # Linked Telegram account (identity is id, not telegram_id)
     telegram_id: int | None = None
     communities: list[str] = Field(default_factory=list)
+    notification_send_paused_until: datetime | None = None
+    notification_receive_paused_until: datetime | None = None
 
     # Optional fields for verified user
     name: Optional[str] = None

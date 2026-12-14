@@ -28,3 +28,7 @@ class RemoveChat(CallbackData, prefix="adm_del"):
 
     chat_id: int
     record_id: str = Field(pattern=r"^[0-9a-f]{24}$")
+
+
+class NotificationPause(CallbackData, prefix="adm_notify_pause"):
+    """Show notification moderation controls."""

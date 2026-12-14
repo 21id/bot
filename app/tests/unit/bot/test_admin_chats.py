@@ -6,6 +6,7 @@ from app.bot.routers.admin.callback import (
     AddChat,
     AdminMenu,
     ChatPage,
+    NotificationPause,
     RemoveChat,
     SelectChat,
 )
@@ -95,6 +96,7 @@ async def test_private_admin_opens_menu(dispatcher, bot, container, i18n):
     assert [row[0].callback_data for row in method.reply_markup.inline_keyboard] == [
         AddChat().pack(),
         ChatPage().pack(),
+        NotificationPause().pack(),
     ]
 
 

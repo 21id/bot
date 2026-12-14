@@ -126,7 +126,7 @@
   "btn-admin-chat-previous": "⬅️ Предыдущая",
   "btn-admin-chat-next": "➡️ Следующая",
   "btn-admin-chat-remove": "🗑 Удалить чат",
-  "admin-chat-menu": "🛠 Управление чатами 21ID.",
+  "admin-chat-menu": "🛠 Управление 21ID",
   "admin-chat-action-busy": "ℹ️ Завершите текущее действие или нажмите /cancel перед добавлением чата.",
   "admin-chat-add-prompt": "ℹ️ Выберите группу, в которой уже состоит бот. Для отмены используйте /cancel.",
   "admin-chat-picker-expired": "⚠️ Время выбора группы истекло. Откройте /admin ещё раз.",
@@ -168,5 +168,14 @@
   "mass-invite-prompt": "👋 Добро пожаловать в 21ID!\n\n1. Отправьте только ваш никнейм School 21: логин, с которым вы входите на Платформу.\n2. Без @ и без части с почтой.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Иван Петров",
   "mass-invite-invalid": "⚠️ Это не похоже на никнейм. Отправьте только латинские буквы, не более 8 символов.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Иван Петров",
   "mass-invite-failed": "❌ Не удалось подтвердить {nickname} по этой ссылке.\n\n✍️ Напишите @megaplov. Отправьте ваш никнейм ({nickname}) и коротко опишите проблему.",
-  "mass-invite-success": "👋 Добро пожаловать в 21ID, {nickname}! Ваш аккаунт подтверждён.\n\n🔽 Основные функции ниже. Главное меню всегда доступно по команде /start."
+  "mass-invite-success": "👋 Добро пожаловать в 21ID, {nickname}! Ваш аккаунт подтверждён.\n\n🔽 Основные функции ниже. Главное меню всегда доступно по команде /start.",
+  "btn-web-app": "🌐 Открыть 21ID Web",
+  "btn-admin-notification-pause": "🔕 Приостановить уведомления",
+  "admin-notification-pause-usage": "🔕 Используйте /notification_pause никнейм минуты [send|receive]. По умолчанию — отправка (send). Чтобы снять ограничение, укажите 0 минут.",
+  "admin-notification-send": "отправку",
+  "admin-notification-receive": "получение",
+  "admin-notification-pause-set": "✅ Приостановили {direction} уведомлений для {nickname} на {minutes} мин.",
+  "admin-notification-pause-cleared": "✅ Сняли ограничение на {direction} уведомлений для {nickname}.",
+  "notify-sending-paused": "🔕 Вы временно не можете отправлять уведомления.",
+  "notify-receiving-paused": "🔕 Этот студент временно не получает уведомления."
 }

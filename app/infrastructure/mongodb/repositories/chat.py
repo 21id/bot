@@ -1,3 +1,4 @@
+from uuid import uuid4
 from typing import Any
 
 from app.infrastructure.mongodb.client import MongoClient
@@ -39,7 +40,7 @@ class ChatRepository:
         self, chat_id: int, title: str | None, configured: bool
     ) -> dict[str, Any]:
         """Insert a chat or enable it without overwriting its settings."""
-        insert_data: dict[str, Any] = {"title": title}
+        insert_data: dict[str, Any] = {"title": title, "community_id": str(uuid4())}
         update = {"$setOnInsert": insert_data}
         if configured:
             update["$set"] = {"is_configured": True}
@@ -63,7 +64,9 @@ class ChatRepository:
         match: dict[str, Any] = {"chat_id": chat_id}
         if expected_id:
             match["_id"] = ObjectId(expected_id)
-        document: dict[str, Any] | None = await self.collection.find_one_and_delete(match)
+        document: dict[str, Any] | None = await self.collection.find_one_and_delete(
+            match
+        )
         return document
 
     async def update(self, chat_id: int, update: dict[str, Any]) -> UpdateResult:

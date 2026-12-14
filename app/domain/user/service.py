@@ -1,6 +1,7 @@
 from datetime import datetime, UTC
 from typing import AsyncGenerator
 
+from app.domain.notification.service import NotificationDirection
 from app.domain.user.errors import DuplicateUserError
 from app.domain.user.user import User
 from app.domain.verification.method import VerificationMethod
@@ -90,6 +91,8 @@ class UserService:
             user_data.pop("_id", None)
             user_data.pop("created_at", None)
             user_data.pop("communities", None)
+            user_data.pop("notification_send_paused_until", None)
+            user_data.pop("notification_receive_paused_until", None)
 
         try:
             result = await self.repo.upsert_by_uuid(user_data, user_uuid)
@@ -151,6 +154,14 @@ class UserService:
     async def remove_community_from_profiles(self, community_id: str) -> None:
         """Remove the deleted chat from every profile that references it."""
         await self.repo.remove_community(community_id)
+
+    async def pause_notifications(
+        self, user_id: str, direction: NotificationDirection, until: datetime | None
+    ) -> None:
+        """Pause sending or receiving notifications until the given time."""
+        await self.repo.update(
+            user_id, {"$set": {f"notification_{direction}_paused_until": until}}
+        )
 
     async def migrate_telegram_id(self, user_id: str, new_tg_id: int) -> None:
         """Link 21ID account to a new Telegram ID (owner-initiated, no challenge)."""

@@ -126,7 +126,7 @@
   "btn-admin-chat-previous": "⬅️ Previous",
   "btn-admin-chat-next": "➡️ Next",
   "btn-admin-chat-remove": "🗑 Remove chat",
-  "admin-chat-menu": "🛠 Manage 21ID chats.",
+  "admin-chat-menu": "🛠 21ID administration",
   "admin-chat-action-busy": "ℹ️ Finish your current action or use /cancel before adding a chat.",
   "admin-chat-add-prompt": "ℹ️ Choose a group that the bot has already joined. Use /cancel to go back.",
   "admin-chat-picker-expired": "⚠️ This group picker has expired. Open /admin to try again.",
@@ -168,5 +168,14 @@
   "mass-invite-prompt": "👋 Welcome to 21ID!\n\n1. Send only your School 21 nickname: the login you use on the Platform.\n2. Without @ and without the email part.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-invalid": "⚠️ This doesn't look like a nickname. Send only Latin letters, up to 8 characters.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-failed": "❌ Couldn't verify {nickname} with this link.\n\n✍️ Contact @megaplov. Send your nickname ({nickname}) and briefly describe the problem.",
-  "mass-invite-success": "👋 Welcome to 21ID, {nickname}! Your account is verified.\n\n🔽 The main features are below. You can open the main menu any time with /start."
+  "mass-invite-success": "👋 Welcome to 21ID, {nickname}! Your account is verified.\n\n🔽 The main features are below. You can open the main menu any time with /start.",
+  "btn-web-app": "🌐 Open 21ID Web",
+  "btn-admin-notification-pause": "🔕 Pause notifications",
+  "admin-notification-pause-usage": "🔕 Use /notification_pause nickname minutes [send|receive]. The default is send. Use 0 minutes to lift the pause.",
+  "admin-notification-send": "sending",
+  "admin-notification-receive": "receiving",
+  "admin-notification-pause-set": "✅ Paused {direction} for {nickname} for {minutes} minutes.",
+  "admin-notification-pause-cleared": "✅ Lifted the pause on {direction} for {nickname}.",
+  "notify-sending-paused": "🔕 Sending notifications is temporarily paused for your account.",
+  "notify-receiving-paused": "🔕 This student is temporarily unavailable for notifications."
 }

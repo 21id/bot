@@ -4,10 +4,12 @@ from typing import Any
 from app.infrastructure.auth_channel.channel import AuthChannel
 from app.domain.chat.service import ChatService
 from app.domain.mass_invite.service import MassInviteService
+from app.domain.notification.service import NotificationService
 from app.infrastructure.mongodb import migrations
 from app.infrastructure.mongodb.client import MongoClient
 from app.infrastructure.mongodb.repositories.chat import ChatRepository
 from app.infrastructure.mongodb.repositories.mass_invite import MassInviteRepository
+from app.infrastructure.mongodb.repositories.notification import NotificationRepository
 from app.infrastructure.mailer.client import MailerClient
 from app.infrastructure.mailer.renderer import TemplateRenderer
 from app.infrastructure.s21.v1.models.auth.credentials import Credentials
@@ -31,6 +33,7 @@ class Container:
     chat_service: ChatService
     verification_service: VerificationService
     mass_invite_service: MassInviteService
+    notification_service: NotificationService
     s21api_client: S21APIClient
     mail_client: MailerClient
     redis: Redis
@@ -102,6 +105,7 @@ async def bootstrap(
     user_repo = UserRepository(client=mongo)
     chat_repo = ChatRepository(client=mongo)
     mass_invite_repo = MassInviteRepository(client=mongo)
+    notification_repo = NotificationRepository(client=mongo)
 
     # - - - - Services - - - -
     user_service = UserService(repo=user_repo)
@@ -118,6 +122,7 @@ async def bootstrap(
         chat_service=chat_service,
         verification_service=verification_service,
         mass_invite_service=mass_invite_service,
+        notification_service=NotificationService(repo=notification_repo),
         s21api_client=s21api_client,
         mail_client=mailer,
         redis=redis,

@@ -54,19 +54,21 @@ class ChatService:
     async def remove(self, telegram_id: int, expected_id: str | None = None) -> bool:
         """Delete a chat and remove its ID from student profiles."""
         document = await self.repo.delete(telegram_id, expected_id)
-        if document:
-            await self.user_service.remove_community_from_profiles(str(document["_id"]))
+        if document and document.get("community_id"):
+            await self.user_service.remove_community_from_profiles(
+                document["community_id"]
+            )
         return document is not None
 
     async def add_member(self, chat: Chat, user_id: str) -> None:
         """Add a membership and discard it if the chat was removed concurrently."""
-        community_id = chat.id
+        community_id = chat.community_id
         if community_id is None:
-            raise ValueError("Chat ID is required")
+            raise ValueError("Community UUID is required")
 
         await self.user_service.add_community(user_id, community_id)
         current = await self.get_by_telegram_id(chat.chat_id)
-        if not current or current.id != community_id:
+        if not current or current.community_id != community_id:
             await self.user_service.remove_community(user_id, community_id)
 
     async def update_topic_id(self, chat_id: int, topic_id: int) -> bool:

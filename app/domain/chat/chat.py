@@ -12,6 +12,7 @@ class Chat(BaseModel_):
     id: Annotated[PyObjectId | None, OmitIfNone()] = Field(alias="_id", default=None)
 
     chat_id: int
+    community_id: str | None = None
 
     # Base chat info
     title: Optional[str] = None

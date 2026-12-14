@@ -73,7 +73,7 @@ async def _update_membership(
         return None
 
     chat = await container.chat_service.get_by_telegram_id(chat_id)
-    if not chat or chat.id is None:
+    if not chat or chat.community_id is None:
         return None
 
     user = await container.user_service.get_by_telegram_id(member.id)
@@ -83,7 +83,7 @@ async def _update_membership(
     if joined:
         await container.chat_service.add_member(chat, user.id)
     else:
-        await container.user_service.remove_community(user.id, chat.id)
+        await container.user_service.remove_community(user.id, chat.community_id)
     return chat, user
 
 

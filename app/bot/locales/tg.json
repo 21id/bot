@@ -126,7 +126,7 @@
   "btn-admin-chat-previous": "⬅️ Пешина",
   "btn-admin-chat-next": "➡️ Навбатӣ",
   "btn-admin-chat-remove": "🗑 Нест кардани чат",
-  "admin-chat-menu": "🛠 Чатҳои 21ID-ро идора кунед.",
+  "admin-chat-menu": "🛠 Идоракунии 21ID",
   "admin-chat-action-busy": "ℹ️ Пеш аз илова кардани чат амали ҷориро анҷом диҳед ё /cancel-ро фиристед.",
   "admin-chat-add-prompt": "ℹ️ Гурӯҳеро интихоб кунед, ки бот аллакай узви он аст. Барои бекор кардан /cancel-ро фиристед.",
   "admin-chat-picker-expired": "⚠️ Муҳлати интихоби гурӯҳ ба охир расид. Барои кӯшиши дубора /admin-ро кушоед.",
@@ -168,5 +168,14 @@
   "mass-invite-prompt": "👋 Хуш омадед ба 21ID!\n\n1. Танҳо ному лақаби School 21-и худро фиристед: логине, ки бо он ба Платформа ворид мешавед.\n2. Бе @ ва бе қисми почта.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-invalid": "⚠️ Ин ба ному лақаб монанд нест. Танҳо ҳарфҳои лотинӣ фиристед, то 8 аломат.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-failed": "❌ {nickname}-ро бо ин истинод тасдиқ кардан нашуд.\n\n✍️ Ба @megaplov нависед. Ному лақаби худро ({nickname}) фиристед ва мушкилро кӯтоҳ шарҳ диҳед.",
-  "mass-invite-success": "👋 Хуш омадед ба 21ID, {nickname}! Аккаунти шумо тасдиқ шуд.\n\n🔽 Имкониятҳои асосӣ дар поён ҷойгиранд. Менюи асосиро бо фармони /start ҳар вақт кушода метавонед."
+  "mass-invite-success": "👋 Хуш омадед ба 21ID, {nickname}! Аккаунти шумо тасдиқ шуд.\n\n🔽 Имкониятҳои асосӣ дар поён ҷойгиранд. Менюи асосиро бо фармони /start ҳар вақт кушода метавонед.",
+  "btn-web-app": "🌐 Кушодани 21ID Web",
+  "btn-admin-notification-pause": "🔕 Боздоштани огоҳиҳо",
+  "admin-notification-pause-usage": "🔕 Аз /notification_pause ном дақиқа [send|receive] истифода баред. Пешфарз send аст. Барои бекор кардани маҳдудият 0 дақиқа нависед.",
+  "admin-notification-send": "фиристодан",
+  "admin-notification-receive": "қабул кардан",
+  "admin-notification-pause-set": "✅ Барои {nickname} {direction}и огоҳиҳо ба муддати {minutes} дақиқа боздошта шуд.",
+  "admin-notification-pause-cleared": "✅ Маҳдудияти {direction}и огоҳиҳо барои {nickname} бардошта шуд.",
+  "notify-sending-paused": "🔕 Фиристодани огоҳиҳо аз ҳисоби шумо муваққатан боздошта шудааст.",
+  "notify-receiving-paused": "🔕 Ин донишҷӯ муваққатан огоҳиҳоро қабул намекунад."
 }

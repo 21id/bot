@@ -109,7 +109,7 @@
   "btn-admin-chat-previous": "⬅️ Oldingi",
   "btn-admin-chat-next": "➡️ Keyingi",
   "btn-admin-chat-remove": "🗑 Çatni öçiriş",
-  "admin-chat-menu": "🛠 21ID çatlarini başqaring.",
+  "admin-chat-menu": "🛠 21ID başqaruvi",
   "admin-chat-action-busy": "ℹ️ Çat qöşişdan oldin joriy amalni yakunlang yoki /cancel buyruğini yuboring.",
   "admin-chat-add-prompt": "ℹ️ Bot a’zo bölgan guruhni tanlang. Bekor qiliş uçun /cancel buyruğini yuboring.",
   "admin-chat-picker-expired": "⚠️ Guruh tanlaş vaqti tugadi. Qayta uriniş uçun /admin buyruğini yuboring.",
@@ -151,5 +151,14 @@
   "mass-invite-prompt": "👋 21ID ga xuş kelibsiz!\n\n1. Faqat School 21 nikneymingizni yuboring: Platformaga kiradigan loginingiz.\n2. @ belgisisiz va poçta qismisiz.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-invalid": "⚠️ Bu nikneymga öxşamaydi. Faqat lotin harflarini yuboring, 8 ta belgigaça.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
   "mass-invite-failed": "❌ {nickname} ni bu havola orqali tasdiqlab bölmadi.\n\n✍️ @megaplov bilan boğlaning. Nikneymingizni ({nickname}) yuboring va muammoni qisqaça yozing.",
-  "mass-invite-success": "👋 21ID ga xuş kelibsiz, {nickname}! Akkauntingiz tasdiqlandi.\n\n🔽 Asosiy imkoniyatlar quyida. Asosiy menyuni istalgan vaqtda /start buyruği bilan oçişingiz mumkin."
+  "mass-invite-success": "👋 21ID ga xuş kelibsiz, {nickname}! Akkauntingiz tasdiqlandi.\n\n🔽 Asosiy imkoniyatlar quyida. Asosiy menyuni istalgan vaqtda /start buyruği bilan oçişingiz mumkin.",
+  "btn-web-app": "🌐 21ID Web’ni oçiş",
+  "btn-admin-notification-pause": "🔕 Bildirişnomalarni vaqtinça to‘xtatiş",
+  "admin-notification-pause-usage": "🔕 /notification_pause nikneym daqiqa [send|receive] buyrug‘idan foydalaning. Standart qiymat — send. Çeklovni olib taşlaş uçun 0 daqiqa kiriting.",
+  "admin-notification-send": "yuboriş",
+  "admin-notification-receive": "qabul qiliş",
+  "admin-notification-pause-set": "✅ {nickname} uçun bildirişnomalarni {direction} {minutes} daqiqaga to‘xtatildi.",
+  "admin-notification-pause-cleared": "✅ {nickname} uçun bildirişnomalarni {direction} çeklovi olib taşlandi.",
+  "notify-sending-paused": "🔕 Hisobingizdan bildirişnoma yuboriş vaqtinça çeklangan.",
+  "notify-receiving-paused": "🔕 Bu talaba vaqtinça bildirişnomalarni qabul qilmaydi."
 }
