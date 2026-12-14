@@ -69,6 +69,7 @@ async def _create_link(
     await collect(message=_message(nicknames, OWNER_ID), state=state, i18n=i18n)
 
     callback = MagicMock(from_user=MagicMock(id=OWNER_ID))
+    callback.message = MagicMock(spec=Message)
     callback.message.edit_text = AsyncMock()
     callback.answer = AsyncMock()
     await finish(

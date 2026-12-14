@@ -24,7 +24,7 @@ class MassInviteService:
     ) -> MassInvite:
         """Create link for nicknames, with optional welcome message."""
         link = MassInvite(
-            id=secrets.token_urlsafe(16),
+            _id=secrets.token_urlsafe(16),
             nicknames=nicknames,
             created_by=created_by,
             welcome_message=welcome_message,

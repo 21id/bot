@@ -11,9 +11,9 @@ async def email_otp_retry_after(
 
     nickname_key = f"rl:otp-nick:{nickname}"
     async with container.redis.pipeline() as pipeline:
-        count, _ = await (
-            pipeline.incr(nickname_key).expire(nickname_key, 3600, nx=True).execute()
-        )
+        pipeline.incr(nickname_key)
+        pipeline.expire(nickname_key, 3600, nx=True)
+        count, _ = await pipeline.execute()
     if count > 5:
         return max(1, await container.redis.ttl(nickname_key))
 

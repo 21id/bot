@@ -69,9 +69,9 @@ async def redeem_nickname(  # noqa: C901
     telegram_id = message.from_user.id
     attempt_key = f"rl:mi:{telegram_id}"
     async with container.redis.pipeline() as pipeline:
-        count, _ = await (
-            pipeline.incr(attempt_key).expire(attempt_key, 3600, nx=True).execute()
-        )
+        pipeline.incr(attempt_key)
+        pipeline.expire(attempt_key, 3600, nx=True)
+        count, _ = await pipeline.execute()
     if count > 5:
         seconds = max(1, await container.redis.ttl(attempt_key))
         await message.reply(i18n.get("rate-limited", seconds=seconds))
@@ -98,9 +98,9 @@ async def redeem_nickname(  # noqa: C901
         await message.reply(failed)
         return
 
-    seconds = await email_otp_retry_after(container, telegram_id, nickname)
-    if seconds is not None:
-        await message.reply(i18n.get("rate-limited", seconds=seconds))
+    retry_after = await email_otp_retry_after(container, telegram_id, nickname)
+    if retry_after is not None:
+        await message.reply(i18n.get("rate-limited", seconds=retry_after))
         return
 
     challenge = await container.verification_service.start(

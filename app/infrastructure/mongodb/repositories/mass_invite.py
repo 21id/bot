@@ -1,4 +1,5 @@
 from datetime import datetime, UTC
+from typing import Any
 
 from app.infrastructure.mongodb.client import MongoClient
 
@@ -14,11 +15,11 @@ class MassInviteRepository:
 
         self.collection = client.mass_invite()
 
-    async def insert(self, data: dict) -> None:
+    async def insert(self, data: dict[str, Any]) -> None:
         """Insert link."""
         await self.collection.insert_one(data)
 
-    async def get(self, token: str) -> dict | None:
+    async def get(self, token: str) -> dict[str, Any] | None:
         """Get link by its token."""
         return await self.collection.find_one({"_id": token})
 

@@ -27,7 +27,7 @@ async def mass_invite(message: Message, state: FSMContext, i18n: I18nContext) ->
 @router.message(StateFilter(MassInviteStates.collecting), F.text, is_owner)
 async def collect(message: Message, state: FSMContext, i18n: I18nContext) -> None:
     """Accumulate nicknames sent by the owner."""
-    valid, invalid = parse_nicknames(message.text)
+    valid, invalid = parse_nicknames(message.text or "")
     nicknames: list[str] = await state.get_value("mi_nicknames") or []
 
     added = [nickname_ for nickname_ in valid if nickname_ not in nicknames]
@@ -55,6 +55,10 @@ async def finish(
     i18n: I18nContext,
 ) -> None:
     """Ask for welcome message (done) or drop collected nicknames (cancel)."""
+    if not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+    await callback.answer()
     if not callback_data.done:
         await state.clear()
         await callback.message.edit_text(i18n.get("cancel-success"))
@@ -62,7 +66,7 @@ async def finish(
 
     nicknames: list[str] = await state.get_value("mi_nicknames") or []
     if not nicknames:
-        await callback.answer(i18n.get("mass-invite-empty"), show_alert=True)
+        await callback.message.answer(i18n.get("mass-invite-empty"))
         return
 
     await state.set_state(MassInviteStates.welcome_message)
@@ -81,6 +85,9 @@ async def welcome_message(
     i18n: I18nContext,
 ) -> None:
     """Create the link with owner's welcome message (formatting is kept)."""
+    if message.from_user is None:
+        return
+
     welcome_message_ = message.html_text
     if len(welcome_message_) > 3500:
         await message.reply(i18n.get("mass-invite-welcome-too-long"))
@@ -112,6 +119,10 @@ async def skip_welcome_message(
     i18n: I18nContext,
 ) -> None:
     """Create the link without welcome message (skip) or cancel creation."""
+    if not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+    await callback.answer()
     if not callback_data.done:
         await state.clear()
         await callback.message.edit_text(i18n.get("cancel-success"))
