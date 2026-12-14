@@ -137,5 +137,19 @@
   "auth-otp-email-title": "👋 Salom, {username}!",
   "auth-otp-email-body": "{client_name} uçun 21ID kiriş kodingiz:",
   "auth-otp-email-warning": "Bu kodni hec kimga bermang. Agar kirişga urinmagan bo'lsangiz, xatga e'tibor bermang.",
-  "btn-auth-not-me": "🚫 Bu men emas"
+  "btn-auth-not-me": "🚫 Bu men emas",
+  "mass-invite-start": "🪪 Ommaviy taklif havolasi\n\n1. School 21 nikneymlarini vergul bilan ajratib yuboring. Bir neçta xabar yuborişingiz mumkin.\n2. Havolani oliş uçun ✅ Tayyor tugmasini bosing.\n\n⚠️ Masalan: daemonpr, kristana, lilliank",
+  "mass-invite-collected": "✅ Qöşildi: {added}\n❌ Notöğri: {invalid}\n🪪 Jami: {total}\n\nYana nikneym yuboring yoki ✅ Tayyor tugmasini bosing.",
+  "mass-invite-empty": "⚠️ Röyxat böş. Avval kamida bitta nikneym yuboring.",
+  "mass-invite-created": "✅ Havola {count} ta talaba uçun yaratildi. U 30 kun işlaydi.\n\n{url}",
+  "mass-invite-welcome-prompt": "📝 {count} ta nikneym saqlandi.\n\nEndi talabalar qöşilgandan keyin oladigan xabarni yuboring (qoidalar, çat havolalari va boşqalar). Formatlaş saqlanadi.\n\nYoki havolani xabarsiz yaratiş uçun ⏭ Ötkazib yuboriş tugmasini bosing.",
+  "mass-invite-btn-skip": "⏭ Ötkazib yuboriş",
+  "mass-invite-welcome-too-long": "⚠️ Xabar juda uzun. Uni 3500 belgidan qisqa qilib qayta yuboring.",
+  "mass-invite-btn-done": "✅ Tayyor",
+  "mass-invite-btn-cancel": "❌ Bekor qiliş",
+  "mass-invite-not-found": "❌ Bu taklif havolasining muddati ötgan yoki u mavjud emas.\n\n✍️ @megaplov bilan boğlaning va muammoni qisqaça yozing.",
+  "mass-invite-prompt": "👋 21ID ga xuş kelibsiz!\n\n1. Faqat School 21 nikneymingizni yuboring: Platformaga kiradigan loginingiz.\n2. @ belgisisiz va poçta qismisiz.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
+  "mass-invite-invalid": "⚠️ Bu nikneymga öxşamaydi. Faqat lotin harflarini yuboring, 8 ta belgigaça.\n\n✅ daemonpr\n❌ daemonpr@student.21-school.ru\n❌ @daemonpr\n❌ Ivan Petrov",
+  "mass-invite-failed": "❌ {nickname} ni bu havola orqali tasdiqlab bölmadi.\n\n✍️ @megaplov bilan boğlaning. Nikneymingizni ({nickname}) yuboring va muammoni qisqaça yozing.",
+  "mass-invite-success": "👋 21ID ga xuş kelibsiz, {nickname}! Akkauntingiz tasdiqlandi.\n\n🔽 Asosiy imkoniyatlar quyida. Asosiy menyuni istalgan vaqtda /start buyruği bilan oçişingiz mumkin."
 }
