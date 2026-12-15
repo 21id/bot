@@ -13,6 +13,25 @@ students - to make process of finding other peers and joining School 21 communit
 easier
 
 
+## Administration
+
+The bot administrator (`ADMIN_ID`) opens `/admin` in a private chat. **Mass
+forward** asks for a message to send to every student with linked Telegram,
+shows the recipient count and sends only after the one-time **Send to all**
+confirmation. Use `/cancel` to leave the flow. The final report lists delivered,
+unreachable and failed recipients. Only one mass forward runs at a time.
+
+## Webhook deployment
+
+The bot serves Telegram updates over HTTPS via a reverse proxy at
+`WEBHOOK_BASE_URL` + `/telegram/webhook` and exposes `/healthz`. Required
+environment: `WEBHOOK_BASE_URL`, `WEBHOOK_SECRET_TOKEN` (32-256 chars of
+`A-Za-z0-9_-`), `WEBHOOK_LISTEN_PORT` (8080 in the image); optional
+`WEBHOOK_LISTEN_HOST` (default `0.0.0.0`) and `WEBHOOK_SECRET_TOKEN_PREVIOUS`.
+Start with `python3 -m app` (the image's `CMD`; it exposes port 8080).
+Bot API token (`BOTAPI_TOKEN`) replacement and webhook secret rotation are
+separate procedures, described in [docs/webhook.md](./docs/webhook.md).
+
 ## Contributing
 We'd love for you to create pull requests from the development branch (develop). 
 Latest releases are created from the main branch.

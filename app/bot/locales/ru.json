@@ -194,5 +194,16 @@
   "community-announcements-off": "✅ После выхода вы перестанете получать объявления этого сообщества.",
   "community-warn": "⚠️ Вы получили предупреждение в сообществе {title}.\n{reason}",
   "community-announcements-private-usage": "ℹ️ Отправьте /community_announcements off, чтобы отказаться от объявлений всех сообществ после выхода.",
-  "community-announcements-private-off": "✅ Вы больше не будете получать объявления сообществ после выхода."
+  "community-announcements-private-off": "✅ Вы больше не будете получать объявления сообществ после выхода.",
+  "btn-admin-mass-forward": "📣 Массовая пересылка",
+  "btn-admin-mass-forward-confirm": "✅ Отправить всем",
+  "btn-admin-mass-forward-cancel": "❌ Отмена",
+  "admin-mass-forward-prompt": "📣 Перешлите или отправьте сообщение, которое получат все пользователи. /cancel — назад.",
+  "admin-mass-forward-preview": "📣 Это сообщение будет переслано {count} пользователям. Отправить?",
+  "admin-mass-forward-cancelled": "❌ Массовая пересылка отменена.",
+  "admin-mass-forward-expired": "⚠️ Это подтверждение больше не действует. Начните заново через /admin.",
+  "admin-mass-forward-busy": "⏳ Массовая пересылка уже идёт.",
+  "admin-mass-forward-empty": "ℹ️ Некому пересылать сообщение.",
+  "admin-mass-forward-started": "⏳ Пересылаю {count} пользователям…",
+  "admin-mass-forward-done": "✅ Массовая пересылка завершена.\\n\\nДоставлено: {sent}\\nНедоступны: {unreachable}\\nОшибки: {failed}\\nПаузы из-за лимитов: {retries}"
 }

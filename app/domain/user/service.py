@@ -32,6 +32,10 @@ class UserService:
 
         return user
 
+    async def linked_telegram_ids(self) -> list[int]:
+        """Return Telegram ids of every user with a linked account."""
+        return await self.repo.linked_telegram_ids()
+
     async def get_by_nickname(self, nickname: str) -> User | None:
         """Get user by his Platform's nickname."""
         document = await self.repo.get_by_nickname(nickname)

@@ -177,5 +177,16 @@
   "community-announcements-off": "✅ Guruhdan çiqqaningizdan keyin uşbu hamjamiyat e’lonlarini olmaysiz.",
   "community-warn": "⚠️ Sizga {title} hamjamiyatida ogohlantiriş berildi.\n{reason}",
   "community-announcements-private-usage": "ℹ️ Guruhdan çiqqandan keyin e’lonlarni olmaslik uçun /community_announcements off buyruğını yuboring.",
-  "community-announcements-private-off": "✅ Guruhdan çiqqaningizdan keyin hamjamiyat e’lonlarini olmaysiz."
+  "community-announcements-private-off": "✅ Guruhdan çiqqaningizdan keyin hamjamiyat e’lonlarini olmaysiz.",
+  "btn-admin-mass-forward": "📣 Ommaviy yuboriş",
+  "btn-admin-mass-forward-confirm": "✅ Hammaga yuboriş",
+  "btn-admin-mass-forward-cancel": "❌ Bekor qiliş",
+  "admin-mass-forward-prompt": "📣 Barça foydalanuvçilar oladigan xabarni yönaltiring yoki yuboring. Orqaga qaytiş uçun /cancel buyruğini yuboring.",
+  "admin-mass-forward-preview": "📣 Bu xabar {count} ta foydalanuvçiga yuboriladi. Yuboraymi?",
+  "admin-mass-forward-cancelled": "❌ Ommaviy yuboriş bekor qilindi.",
+  "admin-mass-forward-expired": "⚠️ Bu tasdiq endi amal qilmaydi. /admin orqali qaytadan boşlang.",
+  "admin-mass-forward-busy": "⏳ Ommaviy yuboriş allaqaçon davom etmoqda.",
+  "admin-mass-forward-empty": "ℹ️ Xabar yuboriladigan foydalanuvçilar yöq.",
+  "admin-mass-forward-started": "⏳ {count} ta foydalanuvçiga yuborilmoqda…",
+  "admin-mass-forward-done": "✅ Ommaviy yuboriş tugadi.\\n\\nYetkazildi: {sent}\\nYetib bölmadi: {unreachable}\\nXatolar: {failed}\\nLimit tufayli pauzalar: {retries}"
 }

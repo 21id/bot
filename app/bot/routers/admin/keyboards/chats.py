@@ -3,6 +3,7 @@ from app.bot.routers.admin.callback import (
     AddChat,
     AdminMenu,
     ChatPage,
+    MassForwardStart,
     NotificationPause,
     RemoveChat,
     SelectChat,
@@ -25,6 +26,9 @@ def get(i18n: I18nContext) -> InlineKeyboardMarkup:
     builder.button(text=i18n.get("btn-admin-chat-list"), callback_data=ChatPage())
     builder.button(
         text=i18n.get("btn-admin-notification-pause"), callback_data=NotificationPause()
+    )
+    builder.button(
+        text=i18n.get("btn-admin-mass-forward"), callback_data=MassForwardStart()
     )
     builder.adjust(1)
     return builder.as_markup()

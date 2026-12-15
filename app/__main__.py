@@ -6,6 +6,62 @@ from app.bot.bot import main as start_bot
 
 import sentry_sdk
 
+from app.bot.webhook import validate_secret
+
+
+def _check_webhook(base_url: str, secret: str, secret_previous: str | None) -> None:
+    """Validate webhook URL and secrets."""
+    if not (base_url or "").startswith("https://"):
+        raise Exception("WEBHOOK_BASE_URL (https://...) is required")
+    validate_secret(secret, "WEBHOOK_SECRET_TOKEN")
+    if secret_previous:
+        validate_secret(secret_previous, "WEBHOOK_SECRET_TOKEN_PREVIOUS")
+
+
+def _check_params(
+    *,
+    s21api_base_url: str,
+    s21api_auth_url: str,
+    s21api_auth_realm: str,
+    s21api_login: str,
+    s21api_password: str,
+    botapi_token: str,
+    admin_id: int,
+    mongo_uri: str,
+    mongo_dbname: str,
+    templates_basedir: str,
+    smtp: list[str | int],
+    redis_host: str,
+    redis_password: str,
+    auth_channel_secret: str,
+    webhook_base_url: str,
+    webhook_secret: str,
+    webhook_secret_previous: str | None,
+) -> None:
+    """Validate required startup parameters."""
+    s21 = [
+        s21api_base_url,
+        s21api_auth_url,
+        s21api_login,
+        s21api_password,
+        s21api_auth_realm,
+    ]
+    if not all(s21):
+        raise Exception("Base and Auth URLs, credentials and auth realm are required")
+    if not all([botapi_token, admin_id]):
+        raise Exception("Bot API token and Admin TG ID are required")
+    if not all([mongo_uri, mongo_dbname]):
+        raise Exception("Mongo URI and DB name are required")
+    if not all([redis_host, redis_password]):
+        raise Exception("Redis host and password are required")
+    if len((auth_channel_secret or "").encode()) < 32:
+        raise Exception("Auth channel secret (min. 32 bytes) is required")
+    _check_webhook(webhook_base_url, webhook_secret, webhook_secret_previous)
+    if not templates_basedir:
+        raise Exception("Templates base directory is required")
+    if not all(smtp):
+        raise Exception("SMTP params is required")
+
 
 async def main(
     s21api_base_url: str,
@@ -26,31 +82,32 @@ async def main(
     redis_host: str,
     redis_password: str,
     auth_channel_secret: str,
+    webhook_base_url: str,
+    webhook_secret: str,
+    webhook_secret_previous: str | None,
+    webhook_listen_host: str,
+    webhook_listen_port: int,
 ) -> None:
     """Logging in School 21 API and starting the Telegram bot."""
-    # Parameters check
-    if not all(
-        [
-            s21api_base_url,
-            s21api_auth_url,
-            s21api_login,
-            s21api_password,
-            s21api_auth_realm,
-        ]
-    ):
-        raise Exception("Base and Auth URLs, credentials and auth realm are required")
-    if not all([botapi_token, admin_id]):
-        raise Exception("Bot API token and Admin TG ID are required")
-    if not all([mongo_uri, mongo_dbname]):
-        raise Exception("Mongo URI and DB name are required")
-    if not all([redis_host, redis_password]):
-        raise Exception("Redis host and password are required")
-    if len((auth_channel_secret or "").encode()) < 32:
-        raise Exception("Auth channel secret (min. 32 bytes) is required")
-    if not all([templates_basedir]):
-        raise Exception("Templates base directory is required")
-    if not all([smtp_host, smtp_port, smtp_login, smtp_password, smtp_sender]):
-        raise Exception("SMTP params is required")
+    _check_params(
+        s21api_base_url=s21api_base_url,
+        s21api_auth_url=s21api_auth_url,
+        s21api_auth_realm=s21api_auth_realm,
+        s21api_login=s21api_login,
+        s21api_password=s21api_password,
+        botapi_token=botapi_token,
+        admin_id=admin_id,
+        mongo_uri=mongo_uri,
+        mongo_dbname=mongo_dbname,
+        templates_basedir=templates_basedir,
+        smtp=[smtp_host, smtp_port, smtp_login, smtp_password, smtp_sender],
+        redis_host=redis_host,
+        redis_password=redis_password,
+        auth_channel_secret=auth_channel_secret,
+        webhook_base_url=webhook_base_url,
+        webhook_secret=webhook_secret,
+        webhook_secret_previous=webhook_secret_previous,
+    )
 
     container = await bootstrap(
         mongo_uri=mongo_uri,
@@ -72,7 +129,17 @@ async def main(
         admin_id=admin_id,
     )
 
-    await start_bot(botapi_token=botapi_token, container=container)
+    webhook_path = "/telegram/webhook"
+    await start_bot(
+        botapi_token=botapi_token,
+        container=container,
+        webhook_url=webhook_base_url.rstrip("/") + webhook_path,
+        webhook_path=webhook_path,
+        webhook_secret=webhook_secret,
+        webhook_secret_previous=webhook_secret_previous,
+        listen_host=webhook_listen_host,
+        listen_port=webhook_listen_port,
+    )
 
 
 if __name__ == "__main__":
@@ -86,7 +153,7 @@ if __name__ == "__main__":
         )
 
     # Integer params check (before casting)
-    for int_env in ("ADMIN_ID", "SMTP_PORT"):
+    for int_env in ("ADMIN_ID", "SMTP_PORT", "WEBHOOK_LISTEN_PORT"):
         if not (getenv(int_env) or "").isdigit():
             raise Exception(f"{int_env} env variable is required and must be integer")
 
@@ -109,6 +176,8 @@ if __name__ == "__main__":
     redis_password_ = getenv("REDIS_PASSWORD")
     auth_channel_secret_ = getenv("AUTH_CHANNEL_SECRET")
 
+    webhook_listen_port_ = int(getenv("WEBHOOK_LISTEN_PORT"))
+
     asyncio.run(
         main(
             s21api_base_url=s21api_base_url_,
@@ -129,5 +198,10 @@ if __name__ == "__main__":
             redis_host=redis_host_,
             redis_password=redis_password_,
             auth_channel_secret=auth_channel_secret_,
+            webhook_base_url=getenv("WEBHOOK_BASE_URL"),
+            webhook_secret=getenv("WEBHOOK_SECRET_TOKEN"),
+            webhook_secret_previous=getenv("WEBHOOK_SECRET_TOKEN_PREVIOUS") or None,
+            webhook_listen_host=getenv("WEBHOOK_LISTEN_HOST", "0.0.0.0"),
+            webhook_listen_port=webhook_listen_port_,
         )
     )

@@ -32,3 +32,19 @@ class RemoveChat(CallbackData, prefix="adm_del"):
 
 class NotificationPause(CallbackData, prefix="adm_notify_pause"):
     """Show notification moderation controls."""
+
+
+class MassForwardStart(CallbackData, prefix="adm_mf"):
+    """Ask the administrator for a message to forward to all users."""
+
+
+class MassForwardConfirm(CallbackData, prefix="adm_mf_ok"):
+    """Confirm sending the prepared message to all users."""
+
+    token: str = Field(pattern=r"^[0-9a-f]{16}$")
+
+
+class MassForwardCancel(CallbackData, prefix="adm_mf_no"):
+    """Abort the prepared mass forward."""
+
+    token: str = Field(pattern=r"^[0-9a-f]{16}$")

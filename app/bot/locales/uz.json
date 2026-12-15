@@ -194,5 +194,16 @@
   "community-announcements-off": "✅ Guruhdan chiqqaningizdan keyin ushbu hamjamiyat e’lonlarini olmaysiz.",
   "community-warn": "⚠️ Sizga {title} hamjamiyatida ogohlantirish berildi.\n{reason}",
   "community-announcements-private-usage": "ℹ️ Guruhdan chiqqandan keyin e’lonlarni olmaslik uchun /community_announcements off buyrug‘ini yuboring.",
-  "community-announcements-private-off": "✅ Guruhdan chiqqaningizdan keyin hamjamiyat e’lonlarini olmaysiz."
+  "community-announcements-private-off": "✅ Guruhdan chiqqaningizdan keyin hamjamiyat e’lonlarini olmaysiz.",
+  "btn-admin-mass-forward": "📣 Ommaviy yuborish",
+  "btn-admin-mass-forward-confirm": "✅ Hammaga yuborish",
+  "btn-admin-mass-forward-cancel": "❌ Bekor qilish",
+  "admin-mass-forward-prompt": "📣 Barcha foydalanuvchilar oladigan xabarni yo'naltiring yoki yuboring. Orqaga qaytish uchun /cancel buyrug'ini yuboring.",
+  "admin-mass-forward-preview": "📣 Bu xabar {count} ta foydalanuvchiga yuboriladi. Yuboraymi?",
+  "admin-mass-forward-cancelled": "❌ Ommaviy yuborish bekor qilindi.",
+  "admin-mass-forward-expired": "⚠️ Bu tasdiq endi amal qilmaydi. /admin orqali qaytadan boshlang.",
+  "admin-mass-forward-busy": "⏳ Ommaviy yuborish allaqachon davom etmoqda.",
+  "admin-mass-forward-empty": "ℹ️ Xabar yuboriladigan foydalanuvchilar yo'q.",
+  "admin-mass-forward-started": "⏳ {count} ta foydalanuvchiga yuborilmoqda…",
+  "admin-mass-forward-done": "✅ Ommaviy yuborish tugadi.\\n\\nYetkazildi: {sent}\\nYetib bo'lmadi: {unreachable}\\nXatolar: {failed}\\nLimit tufayli pauzalar: {retries}"
 }

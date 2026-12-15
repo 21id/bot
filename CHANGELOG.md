@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Mass forward in `/admin` (bot administrator only): send or forward a message, review the recipient count, confirm with a one-time button, and get a delivery report (delivered, unreachable, failed, rate-limit pauses). One run at a time.
 - Telegram owner attachment for community management, student membership history, and Telegram-derived community managers.
 - Queued moderation and announcements with former-member consent, and ID card refresh after Telegram migration.
 - Student verification and migration audit events, with pending challenge cancellation.
@@ -18,7 +19,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Telegram invitations to test student apps, with accept and decline buttons.
 - Unit and integration test jobs and expanded CodeQL coverage in GitHub Actions.
 
+### Changed
+- The bot receives Telegram updates through a webhook instead of long polling. It requires `WEBHOOK_BASE_URL` (HTTPS), `WEBHOOK_SECRET_TOKEN` and `WEBHOOK_LISTEN_PORT`; the webhook is re-registered on every start. See `docs/webhook.md`.
+
 ### Security
+- Webhook secret rotation: set `WEBHOOK_SECRET_TOKEN_PREVIOUS` to keep accepting the old secret while Telegram switches to the new one; secrets are validated and compared in constant time.
 
 - Bind registration codes to the intended student and consume verification attempts atomically.
 

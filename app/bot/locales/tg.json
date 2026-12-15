@@ -194,5 +194,16 @@
   "community-announcements-off": "✅ Баъд аз баромадан шумо дигар эълонҳои ин ҷомеаро намегиред.",
   "community-warn": "⚠️ Шумо дар ҷомеаи {title} огоҳӣ гирифтед.\n{reason}",
   "community-announcements-private-usage": "ℹ️ Барои қатъ кардани эълонҳо аз ҳамаи ҷомеаҳои тарккардаатон /community_announcements off фиристед.",
-  "community-announcements-private-off": "✅ Пас аз баромадан дигар эълонҳои ҷомеаҳоро намегиред."
+  "community-announcements-private-off": "✅ Пас аз баромадан дигар эълонҳои ҷомеаҳоро намегиред.",
+  "btn-admin-mass-forward": "📣 Паёми оммавӣ",
+  "btn-admin-mass-forward-confirm": "✅ Ба ҳама фиристодан",
+  "btn-admin-mass-forward-cancel": "❌ Бекор кардан",
+  "admin-mass-forward-prompt": "📣 Паёмеро, ки ҳамаи корбарон мегиранд, равон кунед ё фиристед. Барои бозгашт /cancel-ро пахш кунед.",
+  "admin-mass-forward-preview": "📣 Ин паём ба {count} корбар равон карда мешавад. Фиристем?",
+  "admin-mass-forward-cancelled": "❌ Паёми оммавӣ бекор карда шуд.",
+  "admin-mass-forward-expired": "⚠️ Ин тасдиқ дигар эътибор надорад. Аз нав тавассути /admin оғоз кунед.",
+  "admin-mass-forward-busy": "⏳ Паёми оммавӣ аллакай фиристода истодааст.",
+  "admin-mass-forward-empty": "ℹ️ Барои фиристодани паём корбар нест.",
+  "admin-mass-forward-started": "⏳ Ба {count} корбар фиристода истодааст…",
+  "admin-mass-forward-done": "✅ Паёми оммавӣ анҷом ёфт.\\n\\nРасонида шуд: {sent}\\nДастнорас: {unreachable}\\nХатоҳо: {failed}\\nФосилаҳо аз сабаби маҳдудият: {retries}"
 }

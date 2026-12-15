@@ -6,6 +6,7 @@ from app.bot.routers.admin.callback import (
     AddChat,
     AdminMenu,
     ChatPage,
+    MassForwardStart,
     NotificationPause,
     RemoveChat,
     SelectChat,
@@ -97,6 +98,7 @@ async def test_private_admin_opens_menu(dispatcher, bot, container, i18n):
         AddChat().pack(),
         ChatPage().pack(),
         NotificationPause().pack(),
+        MassForwardStart().pack(),
     ]
 
 

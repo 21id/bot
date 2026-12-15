@@ -12,9 +12,22 @@ from app.bot.i18n.middleware import I18nMiddleware
 
 from aiogram import Dispatcher, Bot
 from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.webhook.aiohttp_server import setup_application
+from aiohttp import web
+
+from app.bot.webhook import RotatingSecretHandler
 
 
-async def main(botapi_token: str, container: Container) -> None:
+async def main(
+    botapi_token: str,
+    container: Container,
+    webhook_url: str,
+    webhook_path: str,
+    webhook_secret: str,
+    webhook_secret_previous: str | None = None,
+    listen_host: str = "0.0.0.0",
+    listen_port: int = 8080,
+) -> None:
     """Running Telegram bot via Bot API with Aiogram."""
     if botapi_token is None:
         raise Exception("BotAPI token is required")
@@ -40,10 +53,35 @@ async def main(botapi_token: str, container: Container) -> None:
     web_account_task = asyncio.create_task(web_account_worker.run(container, bot))
     community_task = asyncio.create_task(community_worker.run(container, bot))
 
+    runner: web.AppRunner | None = None
     try:
-        print("Started polling")
-        await dispatcher.start_polling(bot, container=container)
+        app = web.Application()
+        app.router.add_get("/healthz", lambda _: web.Response(text="ok"))
+        RotatingSecretHandler(
+            dispatcher=dispatcher,
+            bot=bot,
+            secret=webhook_secret,
+            previous_secret=webhook_secret_previous,
+            container=container,
+        ).register(app, path=webhook_path)
+        setup_application(app, dispatcher, bot=bot, container=container)
+
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, listen_host, listen_port).start()
+
+        # Registered on every startup so token/secret/URL rotation applies.
+        await bot.set_webhook(
+            url=webhook_url,
+            secret_token=webhook_secret,
+            allowed_updates=dispatcher.resolve_used_update_types(),
+            drop_pending_updates=False,
+        )
+        print("Started webhook")
+        await asyncio.Event().wait()
     finally:
+        if runner is not None:
+            await runner.cleanup()
         consumer_task.cancel()
         web_account_task.cancel()
         community_task.cancel()
@@ -55,4 +93,4 @@ async def main(botapi_token: str, container: Container) -> None:
         await container.mail_client.close()
         container.mongo.client.close()
         await container.redis.aclose()
-        print("Stopped polling")
+        print("Stopped webhook")

@@ -23,6 +23,13 @@ class UserRepository:
         """Get user by his Telegram id."""
         return await self.collection.find_one({"telegram_id": telegram_id})
 
+    async def linked_telegram_ids(self) -> list[int]:
+        """Return distinct Telegram ids of all users with a linked account."""
+        ids: list[int] = await self.collection.distinct(
+            "telegram_id", {"telegram_id": {"$type": ["int", "long"]}}
+        )
+        return ids
+
     async def get_by_id(self, user_id: str) -> dict[str, Any] | None:
         """Return the user with this 21ID subject."""
         document: dict[str, Any] | None = await self.collection.find_one(

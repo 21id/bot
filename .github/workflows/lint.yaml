@@ -44,6 +44,8 @@ jobs:
         run: >-
           mypy --follow-imports=silent
           app/domain/notification app/domain/mass_invite
+          app/domain/mass_forward app/bot/webhook.py
+          app/bot/routers/admin/handlers/mass_forward.py
           app/infrastructure/mongodb/repositories/notification.py
           app/infrastructure/mongodb/repositories/mass_invite.py
           app/bot/routers/admin/handlers/notifications.py
@@ -57,6 +59,18 @@ jobs:
         # Report existing typing errors while they are resolved.
         continue-on-error: true
         run: mypy app
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image (no push)
+        run: docker build --pull -t 21id-bot:ci .
 
   tests:
     runs-on: ubuntu-latest

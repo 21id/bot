@@ -194,5 +194,16 @@
   "community-announcements-off": "✅ You will stop receiving announcements from this community after leaving.",
   "community-warn": "⚠️ You received a warning in {title}.\n{reason}",
   "community-announcements-private-usage": "ℹ️ Send /community_announcements off to stop receiving announcements from all communities you leave.",
-  "community-announcements-private-off": "✅ You will no longer receive announcements from communities after leaving."
+  "community-announcements-private-off": "✅ You will no longer receive announcements from communities after leaving.",
+  "btn-admin-mass-forward": "📣 Mass forward",
+  "btn-admin-mass-forward-confirm": "✅ Send to all",
+  "btn-admin-mass-forward-cancel": "❌ Cancel",
+  "admin-mass-forward-prompt": "📣 Forward or send the message that should go to all users. Use /cancel to go back.",
+  "admin-mass-forward-preview": "📣 This message will be forwarded to {count} users. Send it?",
+  "admin-mass-forward-cancelled": "❌ Mass forward cancelled.",
+  "admin-mass-forward-expired": "⚠️ This confirmation is no longer valid. Start again from /admin.",
+  "admin-mass-forward-busy": "⏳ A mass forward is already running.",
+  "admin-mass-forward-empty": "ℹ️ There are no users to forward to.",
+  "admin-mass-forward-started": "⏳ Forwarding to {count} users…",
+  "admin-mass-forward-done": "✅ Mass forward finished.\\n\\nDelivered: {sent}\\nUnreachable: {unreachable}\\nFailed: {failed}\\nRate-limit pauses: {retries}"
 }

@@ -54,4 +54,6 @@ COPY --chown=app:app ./app/ ./app/
 
 USER app
 
+EXPOSE 8080
+
 CMD ["python3", "-m", "app"]
