@@ -158,6 +158,7 @@ async def test_invited_hidden_from_manual_mention(
     msg = _message("/manual_mention member")
     msg.bot = AsyncMock()
     msg.bot.get_chat.return_value = MagicMock(has_private_forwards=True)
+    container.chat_service.get_by_telegram_id = AsyncMock(return_value=None)
     await manual_mention(
         message=msg,
         command=CommandObject(args="member"),
