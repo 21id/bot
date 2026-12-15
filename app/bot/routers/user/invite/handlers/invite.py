@@ -109,8 +109,10 @@ async def invite_student(  # noqa: C901
             )
         user.invite_expires_at = datetime.now(UTC) + timedelta(days=7)
 
-        # Update or create user
-        await container.user_service.upsert(user)
+        if user.id:
+            await container.user_service.renew_invite(user)
+        else:
+            await container.user_service.upsert(user)
     except Exception as e:
         # If user adding fails - change message
         sentry_sdk.capture_exception(e)

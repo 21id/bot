@@ -23,6 +23,13 @@ class UserRepository:
         """Get user by his Telegram id."""
         return await self.collection.find_one({"telegram_id": telegram_id})
 
+    async def get_by_id(self, user_id: str) -> dict[str, Any] | None:
+        """Return the user with this 21ID subject."""
+        document: dict[str, Any] | None = await self.collection.find_one(
+            {"_id": ObjectId(user_id)}
+        )
+        return document
+
     async def get_by_nickname(self, nickname: str) -> dict | None:
         """Get user by his Platform's nickname."""
         return await self.collection.find_one({"nickname": nickname})

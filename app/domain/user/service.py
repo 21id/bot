@@ -42,6 +42,62 @@ class UserService:
 
         return user
 
+    async def get_by_id(self, user_id: str) -> User | None:
+        """Get a user by their 21ID subject."""
+        document = await self.repo.get_by_id(user_id)
+        return User(**document) if document else None
+
+    async def link_telegram(self, user_id: str, telegram_id: int) -> bool:
+        """Link a verified account if both the subject and Telegram ID are free."""
+        try:
+            result = await self.repo.update(
+                user_id,
+                {"$set": {"telegram_id": telegram_id}},
+                conditions={"is_verified": True, "telegram_id": None},
+            )
+        except DuplicateKeyError:
+            return False
+        return result.modified_count == 1
+
+    async def verify_school_email(self, user: User) -> User | None:
+        """Record web email verification while preserving any verified user."""
+        record = VerificationRecord(method=VerificationMethod.EMAIL_OTP)
+        user.is_verified = True
+        user.verified_at = record.verified_at
+        user.telegram_id = None
+        user.verifications = [record]
+
+        stored = await self.get_by_nickname(user.nickname)
+        if not stored:
+            try:
+                await self.upsert(user)
+            except DuplicateUserError:
+                pass
+            stored = await self.get_by_nickname(user.nickname)
+        if stored and not stored.is_verified:
+            await self.repo.update(
+                stored.id,
+                {
+                    "$set": {
+                        "campus": user.campus.model_dump(),
+                        "wave_name": user.wave_name,
+                        "parallel": user.parallel,
+                        "is_verified": True,
+                        "verified_at": record.verified_at,
+                    },
+                    "$unset": {
+                        "telegram_id": "",
+                        "invite_otp": "",
+                        "invite_expires_at": "",
+                        "migration_attempts": "",
+                    },
+                    "$push": {"verifications": record.model_dump()},
+                },
+                conditions={"is_verified": {"$ne": True}},
+            )
+            stored = await self.get_by_nickname(user.nickname)
+        return stored
+
     async def get_by_invite_otp(self, invite_otp: str) -> User | None:
         """Get user by invitation OTP."""
         document = await self.repo.get_by_invite_otp(invite_otp)
@@ -142,6 +198,21 @@ class UserService:
     async def set_language(self, user_id: str, language: str) -> None:
         """Persist the user's chosen locale to the database."""
         await self.repo.update(user_id, {"$set": {"language": language}})
+
+    async def renew_invite(self, user: User) -> None:
+        """Update only the invite on a still-unverified profile."""
+        result = await self.repo.update(
+            user.id,
+            {
+                "$set": {
+                    "invite_otp": user.invite_otp,
+                    "invite_expires_at": user.invite_expires_at,
+                }
+            },
+            conditions={"is_verified": {"$ne": True}},
+        )
+        if not result.matched_count:
+            raise DuplicateUserError()
 
     async def add_community(self, user_id: str, community_id: str) -> None:
         """Add a chat ID to the profile without duplicating membership."""

@@ -6,7 +6,7 @@ from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
 from app.domain.verification.record import VerificationRecord
 
-from pydantic import model_validator, Field, ConfigDict
+from pydantic import Field, ConfigDict
 
 
 class User(BaseModel_):
@@ -57,15 +57,3 @@ class User(BaseModel_):
     def is_invited(self) -> bool:
         """Check if user has a pending invite."""
         return bool(self.invite_otp) and not self.is_verified
-
-    @model_validator(mode="after")
-    def validate_verified(self) -> "User":
-        """Validation of verified user model.
-
-        :return: User
-        """
-        mandatory_fields = [self.telegram_id]
-
-        if self.is_verified and not all(mandatory_fields):
-            raise ValueError("Field telegram_id is required when user is verified")
-        return self
