@@ -38,6 +38,7 @@ def _message(text: str, tg_id: int = TG_ID) -> MagicMock:
     message.text = text
     message.from_user = MagicMock(id=tg_id, username=None)
     message.reply_to_message = None
+    message.chat = MagicMock(id=-100123)
     message.answer = AsyncMock()
     message.reply = AsyncMock()
     return message
