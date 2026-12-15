@@ -1,12 +1,15 @@
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bot.routers.chat.admins.handlers.manual_mention import manual_mention
+from app.bot.routers.default.handlers.cancel import cancel
 from app.bot.routers.user.registration.handlers.nickname import nickname
 from app.bot.routers.user.registration.handlers.verification import code_verification
 from app.bot.routers.user.registration.states import RegistrationStates
 from app.bot.routers.user.search.handlers.search_command import search
+from app.bot.utilities.email_otp import registration_subject
 from app.domain.user.user import User
 from app.domain.user.status import StudentStatus
+from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
 
 import pytest
@@ -33,7 +36,7 @@ def _message(text: str, tg_id: int = TG_ID) -> MagicMock:
     """Message stub passing isinstance(..., Message) checks."""
     message = MagicMock(spec=Message)
     message.text = text
-    message.from_user = MagicMock(id=tg_id)
+    message.from_user = MagicMock(id=tg_id, username=None)
     message.reply_to_message = None
     message.answer = AsyncMock()
     message.reply = AsyncMock()
@@ -184,3 +187,39 @@ async def test_invited_hidden_from_search(container, i18n, bot, invited_and_veri
         i18n=i18n,
     )
     assert "tg://user?id=555" in msg.answer.await_args.kwargs["text"]
+
+
+async def test_email_code_cannot_verify_a_different_student(
+    container, state, bot, i18n, mailer, user_service
+):
+    container.s21api_client.get_student_by_nickname.return_value = STUDENT
+    await nickname(
+        request=_message("jdoe"), state=state, container=container, bot=bot, i18n=i18n
+    )
+    assert await state.get_state() == RegistrationStates.verification.state
+    code = mailer.send_from_template.await_args.kwargs["context"]["code"]
+    other = STUDENT.model_copy(update={"login": "other"})
+    await state.update_data(student=other.model_dump(mode="json"))
+
+    message = _message(code)
+    await code_verification(message, state, container, bot, i18n)
+
+    assert await user_service.get_by_telegram_id(TG_ID) is None
+    assert await state.get_state() == RegistrationStates.nickname.state
+
+
+async def test_cancel_removes_student_bound_email_challenge(
+    container, state, bot, i18n
+):
+    container.s21api_client.get_student_by_nickname.return_value = STUDENT
+    await nickname(
+        request=_message("jdoe"), state=state, container=container, bot=bot, i18n=i18n
+    )
+    method = VerificationMethod.EMAIL_OTP
+    subject = registration_subject(TG_ID, STUDENT.login)
+    assert await container.verification_service.get(method, subject)
+
+    await cancel(_message("/cancel"), state, bot, i18n, container)
+
+    assert await container.verification_service.get(method, subject) is None
+    assert await state.get_state() is None
