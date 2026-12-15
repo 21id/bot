@@ -153,8 +153,12 @@ if __name__ == "__main__":
         )
 
     # Integer params check (before casting)
-    for int_env in ("ADMIN_ID", "SMTP_PORT", "WEBHOOK_LISTEN_PORT"):
-        if not (getenv(int_env) or "").isdigit():
+    for int_env, default in (
+        ("ADMIN_ID", None),
+        ("SMTP_PORT", None),
+        ("WEBHOOK_LISTEN_PORT", "8080"),
+    ):
+        if not (getenv(int_env) or default or "").isdigit():
             raise Exception(f"{int_env} env variable is required and must be integer")
 
     s21api_base_url_ = getenv("S21API_BASE_URL")
@@ -176,7 +180,7 @@ if __name__ == "__main__":
     redis_password_ = getenv("REDIS_PASSWORD")
     auth_channel_secret_ = getenv("AUTH_CHANNEL_SECRET")
 
-    webhook_listen_port_ = int(getenv("WEBHOOK_LISTEN_PORT"))
+    webhook_listen_port_ = int(getenv("WEBHOOK_LISTEN_PORT") or "8080")
 
     asyncio.run(
         main(
