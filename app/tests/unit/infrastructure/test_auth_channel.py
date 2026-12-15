@@ -41,6 +41,8 @@ def make_consumer(
     container.auth_channel.secret = SECRET
     container.auth_channel.emit = AsyncMock()
     container.redis.set = AsyncMock(return_value=True if first else None)
+    container.communities.get_auth_attempt = AsyncMock(return_value=None)
+    container.communities.log_student_event = AsyncMock()
     container.user_service.get_by_telegram_id = AsyncMock(return_value=None)
     container.i18n_core.get_context.return_value = MagicMock(
         get=lambda key, **kw: key, locale="en"

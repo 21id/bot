@@ -131,6 +131,16 @@ class AuthRequestConsumer:
         if not first:
             return False
 
+        attempt = await self.container.communities.get_auth_attempt(request.attempt_id)
+        if attempt and (
+            attempt.get("status") != "pending"
+            or attempt["user_id"] != request.user_id
+            or await self.container.communities.student_cancelled(
+                request.user_id, "auth", attempt["created_at"]
+            )
+        ):
+            return False
+
         user = None
         if request.telegram_id is not None:
             user = await self.container.user_service.get_by_telegram_id(
@@ -188,13 +198,26 @@ class AuthRequestConsumer:
             await self.container.auth_channel.emit(
                 request.attempt_id, AuthOutcome.DELIVERY_FAILED
             )
+            await self.container.communities.log_student_event(
+                request.user_id,
+                (
+                    "auth_push"
+                    if request.type == AuthRequestType.PUSH_APPROVE
+                    else "auth_otp"
+                ),
+                "delivery_failed",
+            )
             return
 
+        await self.container.communities.log_student_event(
+            request.user_id, "auth_push", "delivered"
+        )
         await self.container.redis.set(
             push_key(request.attempt_id),
             json.dumps(
                 {
                     "tg": telegram_id,
+                    "subject": request.user_id,
                     "numbers": request.numbers,
                     "client": request.client_name,
                 }
@@ -250,6 +273,15 @@ class AuthRequestConsumer:
             await self.container.auth_channel.emit(
                 request.attempt_id, AuthOutcome.DELIVERY_FAILED
             )
+            await self.container.communities.log_student_event(
+                request.user_id,
+                (
+                    "auth_push"
+                    if request.type == AuthRequestType.PUSH_APPROVE
+                    else "auth_otp"
+                ),
+                "delivery_failed",
+            )
             return
         await self.container.auth_channel.emit(
             request.attempt_id, AuthOutcome.DELIVERED
@@ -280,3 +312,8 @@ class AuthRequestConsumer:
             is_sent = False
         outcome = AuthOutcome.DELIVERED if is_sent else AuthOutcome.DELIVERY_FAILED
         await self.container.auth_channel.emit(request.attempt_id, outcome)
+        await self.container.communities.log_student_event(
+            request.user_id,
+            "auth_otp",
+            "delivered_email" if is_sent else "delivery_failed",
+        )

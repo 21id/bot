@@ -14,7 +14,7 @@ from aiogram.types import CallbackQuery, Message
 
 
 @router.callback_query(AuthApprove.filter())
-async def approve(
+async def approve(  # noqa: C901
     callback: CallbackQuery,
     callback_data: AuthApprove,
     container: Container,
@@ -33,6 +33,18 @@ async def approve(
     if callback.from_user.id != state["tg"]:
         await callback.answer()
         return
+
+    subject = state.get("subject")
+    if subject:
+        attempt = await container.communities.get_auth_attempt(callback_data.attempt_id)
+        if attempt and (
+            attempt.get("status") != "pending"
+            or await container.communities.student_cancelled(
+                subject, "auth", attempt["created_at"]
+            )
+        ):
+            await _finish(callback, i18n.get("auth-push-expired-generic"))
+            return
 
     is_not_me = callback_data.choice == "x"
     chosen = int(callback_data.choice) if callback_data.choice.isdigit() else None
@@ -65,6 +77,10 @@ async def approve(
         await redis.delete(done_key(callback_data.attempt_id))
         raise
 
+    if subject:
+        await container.communities.log_student_event(
+            subject, "auth_push", "rejected" if is_not_me else "answered"
+        )
     await _finish(callback, text)
 
 
