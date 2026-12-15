@@ -9,6 +9,7 @@ from app.infrastructure.mongodb.migrations import (
     m005_communities,
     m006_community_uuids,
     m007_notification_requests,
+    m008_web_accounts,
 )
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -22,6 +23,7 @@ MIGRATIONS: list[tuple[str, Callable[[AsyncIOMotorDatabase], Awaitable[None]]]] 
     ("005_communities", m005_communities.migrate),
     ("006_community_uuids", m006_community_uuids.migrate),
     ("007_notification_requests", m007_notification_requests.migrate),
+    ("008_web_accounts", m008_web_accounts.migrate),
 ]
 
 

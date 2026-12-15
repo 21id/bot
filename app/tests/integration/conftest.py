@@ -16,6 +16,7 @@ from app.infrastructure.verification.email_otp import (
     EmailOtpProvider,
     MigrationOtpProvider,
 )
+from app.infrastructure.web_accounts import WebAccounts
 
 import pytest
 from redis.asyncio import Redis
@@ -108,6 +109,7 @@ def container(
     user_service, verification_service, mailer, redis, migrated_mongo
 ) -> Container:
     """App container on real Mongo/Redis with mocked S21 API and mailer."""
+    school = AsyncMock()
     return Container(
         user_service=user_service,
         chat_service=MagicMock(),
@@ -118,10 +120,11 @@ def container(
         notification_service=NotificationService(
             repo=NotificationRepository(client=migrated_mongo)
         ),
-        s21api_client=AsyncMock(),
+        s21api_client=school,
         mail_client=mailer,
         redis=redis,
         auth_channel=AuthChannel(redis, "k" * 32),
+        web_accounts=WebAccounts(migrated_mongo, user_service, school),
         mongo=migrated_mongo,
         admin_id=999,
     )

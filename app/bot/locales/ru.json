@@ -177,5 +177,14 @@
   "admin-notification-pause-set": "✅ Приостановили {direction} уведомлений для {nickname} на {minutes} мин.",
   "admin-notification-pause-cleared": "✅ Сняли ограничение на {direction} уведомлений для {nickname}.",
   "notify-sending-paused": "🔕 Вы временно не можете отправлять уведомления.",
-  "notify-receiving-paused": "🔕 Этот студент временно не получает уведомления."
+  "notify-receiving-paused": "🔕 Этот студент временно не получает уведомления.",
+  "web-link-use-profile": "🔗 Ваш 21ID уже подтверждён. Откройте профиль на https://app.21id.uz/ и выберите «Привязать Telegram».",
+  "web-link-unavailable": "❌ Ссылка недоступна. Если ваш аккаунт Telegram свободен для привязки, получите новую ссылку в профиле 21ID.",
+  "web-link-success": "✅ Telegram привязан к вашему 21ID.",
+  "web-test-invite-text": "🧪 Вас пригласили протестировать приложение «{app_name}». Примите приглашение, чтобы получить доступ.",
+  "web-test-invite-accepted": "✅ Приглашение принято. Теперь у вас есть доступ к приложению.",
+  "web-test-invite-declined": "✅ Приглашение отклонено.",
+  "web-test-invite-unavailable": "ℹ️ Это приглашение недоступно.",
+  "btn-web-test-invite-accept": "Принять",
+  "btn-web-test-invite-decline": "Отклонить"
 }

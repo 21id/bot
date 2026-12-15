@@ -177,5 +177,14 @@
   "admin-notification-pause-set": "✅ Paused {direction} for {nickname} for {minutes} minutes.",
   "admin-notification-pause-cleared": "✅ Lifted the pause on {direction} for {nickname}.",
   "notify-sending-paused": "🔕 Sending notifications is temporarily paused for your account.",
-  "notify-receiving-paused": "🔕 This student is temporarily unavailable for notifications."
+  "notify-receiving-paused": "🔕 This student is temporarily unavailable for notifications.",
+  "web-link-use-profile": "🔗 Your 21ID is already verified. Open your profile at https://app.21id.uz/ and choose Link Telegram.",
+  "web-link-unavailable": "❌ This link is unavailable. If your Telegram account is free to link, get a new link in your 21ID profile.",
+  "web-link-success": "✅ Telegram is now linked to your 21ID.",
+  "web-test-invite-text": "🧪 You’ve been invited to test {app_name}. Accept to get access.",
+  "web-test-invite-accepted": "✅ Invitation accepted. You can now access the app.",
+  "web-test-invite-declined": "✅ Invitation declined.",
+  "web-test-invite-unavailable": "ℹ️ This invitation is unavailable.",
+  "btn-web-test-invite-accept": "Accept",
+  "btn-web-test-invite-decline": "Decline"
 }

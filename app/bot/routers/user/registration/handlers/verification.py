@@ -108,6 +108,10 @@ async def code_verification(  # noqa: C901
             and verified_owner.is_verified
             and verified_owner.telegram_id != user_tg_id
         ):
+            if verified_owner.telegram_id is None:
+                await state.set_state(RegistrationStates.nickname)
+                await message.reply(i18n.get("web-link-use-profile"))
+                return
             await state.clear()
             await message.reply(
                 i18n.get("verification-nickname-taken", nickname=student.login)
@@ -128,7 +132,7 @@ async def code_verification(  # noqa: C901
 
         joined_chat = False
         if await state.get_value("is_joining_chat"):
-            joined_chat = await _approve_pending_join(
+            joined_chat = await approve_pending_join(
                 message, bot, state, container, user, i18n
             )
         try:
@@ -148,7 +152,7 @@ async def code_verification(  # noqa: C901
     await message.reply(text, reply_markup=keyboard)
 
 
-async def _approve_pending_join(
+async def approve_pending_join(
     message: Message,
     bot: Bot,
     state: FSMContext,
@@ -156,6 +160,7 @@ async def _approve_pending_join(
     user: User,
     i18n: I18nContext,
 ) -> bool:
+    """Approve the pending group request against the linked student's policy."""
     # Verify first so the membership update can find the persisted student.
     pending_chat_id = await state.get_value("chat_id")
     user_tg_id = user.telegram_id

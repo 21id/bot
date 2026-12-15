@@ -21,6 +21,7 @@ from app.infrastructure.verification.email_otp import (
     EmailOtpProvider,
     MigrationOtpProvider,
 )
+from app.infrastructure.web_accounts import WebAccounts
 
 from redis.asyncio import Redis
 
@@ -38,6 +39,7 @@ class Container:
     mail_client: MailerClient
     redis: Redis
     auth_channel: AuthChannel
+    web_accounts: WebAccounts
     mongo: MongoClient
     admin_id: int
     i18n_core: Any = field(default=None)
@@ -127,6 +129,7 @@ async def bootstrap(
         mail_client=mailer,
         redis=redis,
         auth_channel=AuthChannel(redis=redis, secret=auth_channel_secret),
+        web_accounts=WebAccounts(mongo, user_service, s21api_client),
         mongo=mongo,
         admin_id=admin_id,
     )

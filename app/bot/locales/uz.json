@@ -177,5 +177,14 @@
   "admin-notification-pause-set": "✅ {nickname} uchun bildirishnomalarni {direction} {minutes} daqiqaga to‘xtatildi.",
   "admin-notification-pause-cleared": "✅ {nickname} uchun bildirishnomalarni {direction} cheklovi olib tashlandi.",
   "notify-sending-paused": "🔕 Hisobingizdan bildirishnoma yuborish vaqtincha cheklangan.",
-  "notify-receiving-paused": "🔕 Bu talaba vaqtincha bildirishnomalarni qabul qilmaydi."
+  "notify-receiving-paused": "🔕 Bu talaba vaqtincha bildirishnomalarni qabul qilmaydi.",
+  "web-link-use-profile": "🔗 21ID hisobingiz allaqachon tasdiqlangan. https://app.21id.uz/ saytida profilingizni oching va «Telegramni bog‘lash»ni tanlang.",
+  "web-link-unavailable": "❌ Bu havola ishlamaydi. Telegram hisobingizni bog‘lash mumkin bo‘lsa, 21ID profilingizdan yangi havola oling.",
+  "web-link-success": "✅ Telegram 21ID hisobingizga bog‘landi.",
+  "web-test-invite-text": "🧪 Sizni {app_name} ilovasini sinab ko‘rishga taklif qilishdi. Kirish uchun taklifni qabul qiling.",
+  "web-test-invite-accepted": "✅ Taklif qabul qilindi. Endi ilovaga kirishingiz mumkin.",
+  "web-test-invite-declined": "✅ Taklif rad etildi.",
+  "web-test-invite-unavailable": "ℹ️ Bu taklif mavjud emas.",
+  "btn-web-test-invite-accept": "Qabul qilish",
+  "btn-web-test-invite-decline": "Rad etish"
 }

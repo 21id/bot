@@ -73,6 +73,10 @@ async def nickname(  # noqa: C901
         nickname_ = user.nickname
 
     if user:
+        if user.is_verified and user.telegram_id is None:
+            text = i18n.get("web-link-use-profile")
+            await reply_edit.answer(request, text=text, reply_markup=keyboard)
+            return
         if user.telegram_id == user_tg_id or user.telegram_id is None:
             await state.update_data(user=user.model_dump(mode="json"))
         else:

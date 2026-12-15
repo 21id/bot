@@ -82,6 +82,7 @@ if __name__ == "__main__":
             environment=getenv("ENVIRONMENT", "production"),
             traces_sample_rate=0,
             send_default_pii=False,
+            include_local_variables=False,
         )
 
     # Integer params check (before casting)

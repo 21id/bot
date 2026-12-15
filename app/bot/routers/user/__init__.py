@@ -15,9 +15,11 @@ def register_sub_routers() -> Router:
         migration,
         language,
         mass_invite,
+        web_account,
     )
 
     routers = [
+        web_account.router,
         # Temporary: before registration, so mi_ deeplinks and states win
         mass_invite.register_filters(),
         approve_join.router,

@@ -177,5 +177,14 @@
   "admin-notification-pause-set": "✅ Барои {nickname} {direction}и огоҳиҳо ба муддати {minutes} дақиқа боздошта шуд.",
   "admin-notification-pause-cleared": "✅ Маҳдудияти {direction}и огоҳиҳо барои {nickname} бардошта шуд.",
   "notify-sending-paused": "🔕 Фиристодани огоҳиҳо аз ҳисоби шумо муваққатан боздошта шудааст.",
-  "notify-receiving-paused": "🔕 Ин донишҷӯ муваққатан огоҳиҳоро қабул намекунад."
+  "notify-receiving-paused": "🔕 Ин донишҷӯ муваққатан огоҳиҳоро қабул намекунад.",
+  "web-link-use-profile": "🔗 21ID-и шумо аллакай тасдиқ шудааст. Профилро дар https://app.21id.uz/ кушоед ва «Пайваст кардани Telegram»-ро интихоб кунед.",
+  "web-link-unavailable": "❌ Ин пайванд дастрас нест. Агар ҳисоби Telegram-и шумо барои пайвастшавӣ дастрас бошад, аз профили 21ID пайванди нав гиред.",
+  "web-link-success": "✅ Telegram ба 21ID-и шумо пайваст шуд.",
+  "web-test-invite-text": "🧪 Шуморо ба озмоиши барномаи «{app_name}» даъват карданд. Барои гирифтани дастрасӣ даъватро қабул кунед.",
+  "web-test-invite-accepted": "✅ Даъват қабул шуд. Акнун шумо ба барнома дастрасӣ доред.",
+  "web-test-invite-declined": "✅ Даъват рад шуд.",
+  "web-test-invite-unavailable": "ℹ️ Ин даъват дастрас нест.",
+  "btn-web-test-invite-accept": "Қабул кардан",
+  "btn-web-test-invite-decline": "Рад кардан"
 }

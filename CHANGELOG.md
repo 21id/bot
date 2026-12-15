@@ -11,6 +11,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Community UUIDs on student profiles, automatic group discovery when the bot joins, and private chat administration at `/admin`.
 - Notification request history and temporary sending or receiving restrictions through `/notification_pause`.
 - A 21ID Web button in the main menu.
+- Student web onboarding with school email verification and optional Telegram linking.
+- Telegram invitations to test student apps, with accept and decline buttons.
 - Unit and integration test jobs and expanded CodeQL coverage in GitHub Actions.
 
 ### Security
