@@ -12,8 +12,8 @@ def register_handlers(dispatcher: Dispatcher) -> None:
     routers = [
         admin.register_filters(),
         default_router,
-        user.register_sub_routers(),
         register_chat_routers(),
+        user.register_sub_routers(),
     ]
 
     dispatcher.include_routers(*routers)

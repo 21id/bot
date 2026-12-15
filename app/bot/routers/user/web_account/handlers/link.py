@@ -31,9 +31,13 @@ async def link_telegram(
         await message.reply(i18n.get("web-link-unavailable"))
         return
 
-    if await state.get_value("is_joining_chat"):
-        user = await container.user_service.get_by_telegram_id(telegram_id)
-        if user:
+    user = await container.user_service.get_by_telegram_id(telegram_id)
+    if user:
+        await container.user_service.update_telegram_username(
+            user, message.from_user.username
+        )
+        await container.communities.request_id_refresh(user.id)
+        if await state.get_value("is_joining_chat"):
             await approve_pending_join(message, bot, state, container, user, i18n)
     await state.clear()
     await message.reply(i18n.get("web-link-success"), reply_markup=menu_kb.get(i18n))

@@ -1,3 +1,5 @@
+from app.bootstrap import Container
+from app.bot.utilities.email_otp import cancel_registration_email_otp
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.callback import RegistrationMenu
 from app.bot.routers.user.registration.keyboards import welcome as welcome_kb
@@ -18,13 +20,18 @@ from aiogram.fsm.context import FSMContext
     RegistrationMenu.filter(),
 )
 async def welcome(
-    request: Message | CallbackQuery, state: FSMContext, i18n: I18nContext
+    request: Message | CallbackQuery,
+    state: FSMContext,
+    i18n: I18nContext,
+    container: Container,
 ) -> None:
     """Welcome message."""
     if await state.get_state() in [
         RegistrationStates.verification,
         RegistrationStates.nickname,
     ]:
+        if request.from_user:
+            await cancel_registration_email_otp(container, state, request.from_user.id)
         # Preserve language across state clear
         lang = await state.get_value("language")
         await state.clear()

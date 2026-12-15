@@ -186,5 +186,13 @@
   "web-test-invite-declined": "✅ Даъват рад шуд.",
   "web-test-invite-unavailable": "ℹ️ Ин даъват дастрас нест.",
   "btn-web-test-invite-accept": "Қабул кардан",
-  "btn-web-test-invite-decline": "Рад кардан"
+  "btn-web-test-invite-decline": "Рад кардан",
+  "community-attached": "✅ Ҷомеа ба 21ID пайваст шуд.",
+  "community-attach-failed": "❌ Гурӯҳро пайваст кардан нашуд. Пайванди навро ҳамчун соҳиби гурӯҳ кушоед.",
+  "community-announcements-usage": "ℹ️ Дар гурӯҳ /community_announcements on ё /community_announcements off нависед.",
+  "community-announcements-on": "✅ Баъд аз баромадан шумо метавонед эълонҳои ин ҷомеаро гиред.",
+  "community-announcements-off": "✅ Баъд аз баромадан шумо дигар эълонҳои ин ҷомеаро намегиред.",
+  "community-warn": "⚠️ Шумо дар ҷомеаи {title} огоҳӣ гирифтед.\n{reason}",
+  "community-announcements-private-usage": "ℹ️ Барои қатъ кардани эълонҳо аз ҳамаи ҷомеаҳои тарккардаатон /community_announcements off фиристед.",
+  "community-announcements-private-off": "✅ Пас аз баромадан дигар эълонҳои ҷомеаҳоро намегиред."
 }

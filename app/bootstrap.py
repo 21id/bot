@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any
 
 from app.infrastructure.auth_channel.channel import AuthChannel
@@ -8,6 +9,7 @@ from app.domain.notification.service import NotificationService
 from app.infrastructure.mongodb import migrations
 from app.infrastructure.mongodb.client import MongoClient
 from app.infrastructure.mongodb.repositories.chat import ChatRepository
+from app.infrastructure.mongodb.repositories.community import CommunityRepository
 from app.infrastructure.mongodb.repositories.mass_invite import MassInviteRepository
 from app.infrastructure.mongodb.repositories.notification import NotificationRepository
 from app.infrastructure.mailer.client import MailerClient
@@ -43,6 +45,11 @@ class Container:
     mongo: MongoClient
     admin_id: int
     i18n_core: Any = field(default=None)
+
+    @cached_property
+    def communities(self) -> CommunityRepository:
+        """Community management storage shared with the web API."""
+        return CommunityRepository(self.mongo)
 
 
 async def bootstrap(
@@ -117,6 +124,7 @@ async def bootstrap(
         providers=[EmailOtpProvider(mail_client=mailer), MigrationOtpProvider()],
         redis=redis,
         user_service=user_service,
+        activity=CommunityRepository(mongo),
     )
 
     return Container(

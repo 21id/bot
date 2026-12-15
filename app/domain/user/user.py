@@ -34,6 +34,7 @@ class User(BaseModel_):
 
     # Linked Telegram account (identity is id, not telegram_id)
     telegram_id: int | None = None
+    telegram_username: Annotated[str | None, OmitIfNone()] = None
     communities: list[str] = Field(default_factory=list)
     notification_send_paused_until: datetime | None = None
     notification_receive_paused_until: datetime | None = None

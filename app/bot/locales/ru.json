@@ -186,5 +186,13 @@
   "web-test-invite-declined": "✅ Приглашение отклонено.",
   "web-test-invite-unavailable": "ℹ️ Это приглашение недоступно.",
   "btn-web-test-invite-accept": "Принять",
-  "btn-web-test-invite-decline": "Отклонить"
+  "btn-web-test-invite-decline": "Отклонить",
+  "community-attached": "✅ Сообщество подключено к 21ID.",
+  "community-attach-failed": "❌ Не удалось подключить группу. Откройте новую ссылку от имени владельца группы.",
+  "community-announcements-usage": "ℹ️ Введите в группе /community_announcements on или /community_announcements off.",
+  "community-announcements-on": "✅ Вы можете получать объявления этого сообщества после выхода.",
+  "community-announcements-off": "✅ После выхода вы перестанете получать объявления этого сообщества.",
+  "community-warn": "⚠️ Вы получили предупреждение в сообществе {title}.\n{reason}",
+  "community-announcements-private-usage": "ℹ️ Отправьте /community_announcements off, чтобы отказаться от объявлений всех сообществ после выхода.",
+  "community-announcements-private-off": "✅ Вы больше не будете получать объявления сообществ после выхода."
 }

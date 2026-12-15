@@ -20,7 +20,7 @@ from aiogram.fsm.context import FSMContext
 
 
 @router.message(StateFilter(RegistrationStates.migration_otp))
-async def migration_otp(
+async def migration_otp(  # noqa: C901
     message: Message,
     state: FSMContext,
     container: Container,
@@ -39,14 +39,21 @@ async def migration_otp(
     )
 
     if not result:
+        await container.communities.log_student_event(
+            original_user_id, "migration_verification", "expired"
+        )
         await state.set_state(RegistrationStates.nickname)
         await reply_edit.answer(message, text=i18n.get("migration-otp-expired"))
         return
 
     if not result.passed:
+        await container.communities.log_student_event(
+            original_user_id, "migration_verification", "failed"
+        )
         remaining = result.remaining
 
         if remaining <= 0:
+            await container.communities.migration_finished(subject, "failed")
             await container.verification_service.cancel(
                 VerificationMethod.MIGRATION_OTP, subject
             )
@@ -63,17 +70,39 @@ async def migration_otp(
     if await container.user_service.telegram_id_taken(
         new_tg_id, exclude_user_id=original_user_id
     ):
+        await container.communities.migration_finished(subject, "failed")
+        await container.communities.log_student_event(
+            original_user_id, "migration_verification", "failed"
+        )
         await state.clear()
         await reply_edit.answer(message, text=i18n.get("account-migration-taken"))
         return
 
     original_user = await container.user_service.get_by_nickname(original_nickname)
-    old_tg_id = original_user.telegram_id if original_user else None
+    if (
+        not original_user
+        or str(original_user.id) != original_user_id
+        or result.bound_telegram_id is None
+        or original_user.telegram_id != result.bound_telegram_id
+    ):
+        await container.communities.migration_finished(subject, "failed")
+        await state.clear()
+        await reply_edit.answer(message, text=i18n.get("migration-otp-expired"))
+        return
+    old_tg_id = original_user.telegram_id
 
     await container.verification_service.complete(
         original_user, VerificationMethod.MIGRATION_OTP, new_tg_id
     )
     await state.clear()
+    await container.communities.migration_finished(subject, "done")
+    await container.communities.request_id_refresh(original_user.id)
+    await container.user_service.update_telegram_username(
+        original_user, message.from_user.username
+    )
+    await container.communities.log_student_event(
+        original_user_id, "migration_verification", "verified"
+    )
 
     await reply_edit.answer(message, text=i18n.get("migration-otp-success"))
 
@@ -135,6 +164,11 @@ async def send_via_email(
         sentry_sdk.capture_exception(e)
         is_email_sent = False
 
+    await container.communities.log_student_event(
+        original_user_id,
+        "migration_otp",
+        "delivered_email" if is_email_sent else "delivery_failed",
+    )
     if not is_email_sent:
         await callback.answer(i18n.get("migration-otp-email-error"), show_alert=True)
         return
@@ -148,9 +182,15 @@ async def send_via_email(
     ChangeNickname.filter(), StateFilter(RegistrationStates.migration_otp)
 )
 async def cancel_migration_otp(
-    callback: CallbackQuery, state: FSMContext, i18n: I18nContext
+    callback: CallbackQuery, state: FSMContext, i18n: I18nContext, container: Container
 ) -> None:
     """Go back to nickname input, cancelling migration OTP flow."""
+    subject = await state.get_value("migration_original_user_id")
+    if subject:
+        await container.verification_service.cancel(
+            VerificationMethod.MIGRATION_OTP, f"{subject}:{callback.from_user.id}"
+        )
+        await container.communities.log_student_event(subject, "migration", "cancelled")
     await state.set_state(RegistrationStates.nickname)
     await callback.message.edit_text(i18n.get("migration-otp-cancel"))
     await callback.answer()

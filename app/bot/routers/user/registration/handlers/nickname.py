@@ -4,10 +4,9 @@ from app.bot.filters.user_exists import UserExists
 from app.domain.user.status import StudentStatus
 from app.bootstrap import Container
 from app.domain.verification.method import VerificationMethod
-from app.infrastructure.s21.v1.models.responses.error import ErrorResponseDTO
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
 from app.bot.utilities import reply_edit
-from app.bot.utilities.email_otp import email_otp_retry_after
+from app.bot.utilities.email_otp import email_otp_retry_after, registration_subject
 from app.bot.filters.user_verified import UserVerified
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.states import RegistrationStates
@@ -77,14 +76,15 @@ async def nickname(  # noqa: C901
             text = i18n.get("web-link-use-profile")
             await reply_edit.answer(request, text=text, reply_markup=keyboard)
             return
-        if user.telegram_id == user_tg_id or user.telegram_id is None:
-            await state.update_data(user=user.model_dump(mode="json"))
-        else:
+        if user.telegram_id is not None and user.telegram_id != user_tg_id:
             migration_subject = f"{user.id}:{user_tg_id}"
             existing_attempt = await container.verification_service.get(
                 VerificationMethod.MIGRATION_OTP, migration_subject
             )
-            if existing_attempt:
+            if (
+                existing_attempt
+                and existing_attempt.get("telegram_id") == user.telegram_id
+            ):
                 await state.update_data(
                     migration_original_nickname=nickname_,
                     migration_original_user_id=str(user.id),
@@ -104,7 +104,13 @@ async def nickname(  # noqa: C901
                 return
 
             challenge = await container.verification_service.start(
-                VerificationMethod.MIGRATION_OTP, migration_subject, nickname_
+                VerificationMethod.MIGRATION_OTP,
+                migration_subject,
+                nickname_,
+                {"telegram_id": user.telegram_id},
+            )
+            await container.communities.log_student_event(
+                user.id, "migration", "started"
             )
             otp = challenge["code"]
             original_email = f"{nickname_}@student.21-school.ru"
@@ -122,6 +128,9 @@ async def nickname(  # noqa: C901
                 pass
 
             if tg_sent:
+                await container.communities.log_student_event(
+                    user.id, "migration_otp", "delivered_telegram"
+                )
                 text = i18n.get("nickname-otp-prompt", nickname=nickname_)
             else:
                 # Telegram unreachable — fall back to email automatically
@@ -138,6 +147,9 @@ async def nickname(  # noqa: C901
                     sentry_sdk.capture_exception(e)
                     is_email_sent = False
                 if not is_email_sent:
+                    await container.communities.log_student_event(
+                        user.id, "migration_otp", "delivery_failed"
+                    )
                     await container.verification_service.cancel(
                         VerificationMethod.MIGRATION_OTP, migration_subject
                     )
@@ -146,6 +158,9 @@ async def nickname(  # noqa: C901
                     )
                     await reply_edit.answer(request, text=text, reply_markup=keyboard)
                     return
+                await container.communities.log_student_event(
+                    user.id, "migration_otp", "delivered_email"
+                )
                 text = i18n.get(
                     "nickname-migration-otp-via-email-fallback",
                     nickname=nickname_,
@@ -165,10 +180,10 @@ async def nickname(  # noqa: C901
 
     student = await container.s21api_client.get_student_by_nickname(nickname_)
 
-    if isinstance(student, ErrorResponseDTO) or (
-        not isinstance(student, ParticipantV1DTO) and student is not None
+    if student is not None and (
+        not isinstance(student, ParticipantV1DTO) or student.login != nickname_
     ):
-        raise Exception(f"Couldn't retrieve student data, response: {student}")
+        raise ValueError("Unexpected School 21 student response")
 
     if student:
         if student.status == StudentStatus.BLOCKED:
@@ -223,12 +238,6 @@ async def nickname(  # noqa: C901
 
         student_email = f"{nickname_}@student.21-school.ru"
 
-        student_data = student.model_dump(mode="json")
-        if student_data:
-            await state.update_data(student=student.model_dump(mode="json"))
-        else:
-            raise Exception("Can't serialize student data")
-
         text = i18n.get("nickname-otp-sent", nickname=nickname_, email=student_email)
 
         seconds = await email_otp_retry_after(container, user_id, nickname_)
@@ -240,22 +249,32 @@ async def nickname(  # noqa: C901
         try:
             is_email_sent = (
                 await container.verification_service.start(
-                    VerificationMethod.EMAIL_OTP, str(user_id), nickname_
+                    VerificationMethod.EMAIL_OTP,
+                    registration_subject(user_id, nickname_),
+                    nickname_,
                 )
                 is not None
             )
         except Exception as e:
             sentry_sdk.capture_exception(e)
+            await container.communities.log_student_event(
+                user.id if user else None, "registration_otp", "delivery_failed"
+            )
             text = i18n.get("nickname-email-error")
             await reply_edit.answer(request, text=text)
             return
 
+        await container.communities.log_student_event(
+            user.id if user else None,
+            "registration_otp",
+            "delivered_email" if is_email_sent else "delivery_failed",
+        )
         if not is_email_sent:
             text = i18n.get("nickname-email-unreachable", nickname=nickname_)
             await reply_edit.answer(request, text=text, reply_markup=keyboard)
             return
-        else:
-            await state.set_state(RegistrationStates.verification)
+        await state.update_data(student=student.model_dump(mode="json"))
+        await state.set_state(RegistrationStates.verification)
 
         keyboard = nickname_back_kb.get(i18n, set_change_bt_flag=True)
 

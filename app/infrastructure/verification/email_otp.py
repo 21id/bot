@@ -45,7 +45,7 @@ class MigrationOtpProvider:
 
     async def start(self, nickname: str, context: dict) -> dict | None:
         """Generate migration OTP."""
-        return {"code": random.generate_migration_otp()}
+        return {"code": random.generate_migration_otp(), **context}
 
     async def check(self, challenge: dict, response: str) -> bool:
         """Compare OTP in constant time."""

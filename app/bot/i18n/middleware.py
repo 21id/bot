@@ -4,6 +4,7 @@ from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
 
 from app.bot.i18n.core import I18nCore
+from app.domain.user.user import User
 
 
 class I18nMiddleware(BaseMiddleware):
@@ -26,6 +27,10 @@ class I18nMiddleware(BaseMiddleware):
         db_user = None
         if container and from_user:
             db_user = await container.user_service.get_by_telegram_id(from_user.id)
+            if isinstance(db_user, User) and db_user.is_verified:
+                await container.user_service.update_telegram_username(
+                    db_user, from_user.username
+                )
         data["db_user"] = db_user
 
         locale = await self._resolve_locale(data)

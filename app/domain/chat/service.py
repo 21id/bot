@@ -45,6 +45,11 @@ class ChatService:
 
         return chat
 
+    async def get_by_community_id(self, community_id: str) -> Chat | None:
+        """Get a community by its durable public ID."""
+        document = await self.repo.get_by_community_id(community_id)
+        return Chat(**document) if document else None
+
     async def register(
         self, telegram_id: int, title: str | None = None, *, configured: bool = True
     ) -> Chat:

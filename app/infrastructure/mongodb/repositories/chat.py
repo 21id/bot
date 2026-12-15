@@ -36,6 +36,10 @@ class ChatRepository:
         """Get chat by its Telegram id."""
         return await self.collection.find_one({"chat_id": telegram_id})
 
+    async def get_by_community_id(self, community_id: str) -> dict[str, Any] | None:
+        """Find a configured Telegram community by its durable public ID."""
+        return await self.collection.find_one({"community_id": community_id})
+
     async def register(
         self, chat_id: int, title: str | None, configured: bool
     ) -> dict[str, Any]:

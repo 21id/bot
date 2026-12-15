@@ -147,6 +147,7 @@ class UserService:
             user_data.pop("_id", None)
             user_data.pop("created_at", None)
             user_data.pop("communities", None)
+            user_data.pop("telegram_username", None)
             user_data.pop("notification_send_paused_until", None)
             user_data.pop("notification_receive_paused_until", None)
 
@@ -167,7 +168,15 @@ class UserService:
             record: Completed verification, appended to user's verifications.
         """
         conditions: dict[str, object] = {}
-        if record.method != VerificationMethod.MIGRATION_OTP:
+        unset = {"invite_otp": "", "migration_attempts": ""}
+        if (
+            user.telegram_id != record.telegram_id
+            or record.method == VerificationMethod.MIGRATION_OTP
+        ):
+            unset["telegram_username"] = ""
+        if record.method == VerificationMethod.MIGRATION_OTP:
+            conditions["telegram_id"] = user.telegram_id
+        else:
             conditions["$or"] = [
                 {"is_verified": {"$ne": True}},
                 {"telegram_id": record.telegram_id},
@@ -176,7 +185,7 @@ class UserService:
             result = await self.repo.update(
                 user.id,
                 {
-                    "$unset": {"invite_otp": "", "migration_attempts": ""},
+                    "$unset": unset,
                     "$set": {
                         "is_verified": True,
                         "verified_at": record.verified_at,
@@ -234,12 +243,30 @@ class UserService:
             user_id, {"$set": {f"notification_{direction}_paused_until": until}}
         )
 
+    async def update_telegram_username(self, user: User, username: str | None) -> None:
+        """Keep Telegram username synchronized for a verified linked account."""
+        normalized = username.lower() if username else None
+        if (
+            not user.is_verified
+            or user.telegram_id is None
+            or user.telegram_username == normalized
+        ):
+            return
+        update = (
+            {"$set": {"telegram_username": normalized}}
+            if normalized
+            else {"$unset": {"telegram_username": ""}}
+        )
+        await self.repo.update(
+            user.id, update, conditions={"telegram_id": user.telegram_id}
+        )
+
     async def migrate_telegram_id(self, user_id: str, new_tg_id: int) -> None:
         """Link 21ID account to a new Telegram ID (owner-initiated, no challenge)."""
         await self.repo.update(
             user_id,
             {
                 "$set": {"telegram_id": new_tg_id, "is_verified": True},
-                "$unset": {"migration_attempts": ""},
+                "$unset": {"migration_attempts": "", "telegram_username": ""},
             },
         )

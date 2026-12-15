@@ -6,6 +6,14 @@ from app.domain.utils.object_id import PyObjectId
 from pydantic import Field
 
 
+class ModerationSettings(BaseModel_):
+    """Optional Telegram message and membership protections."""
+
+    anti_spam: bool = False
+    anti_bots: bool = False
+    delete_service_messages: bool = False
+
+
 class Chat(BaseModel_):
     """Telegram chat model, for settings of join requests."""
 
@@ -13,6 +21,11 @@ class Chat(BaseModel_):
 
     chat_id: int
     community_id: str | None = None
+    owner_id: PyObjectId | None = None
+    manager_ids: list[PyObjectId] = Field(default_factory=list)
+    telegram_manager_ids: list[PyObjectId] = Field(default_factory=list)
+    telegram_active: bool = True
+    moderation: ModerationSettings = Field(default_factory=ModerationSettings)
 
     # Base chat info
     title: Optional[str] = None

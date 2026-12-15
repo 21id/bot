@@ -1,3 +1,5 @@
+from app.bootstrap import Container
+from app.bot.utilities.email_otp import cancel_registration_email_otp
 from app.bot.filters.user_exists import UserExists
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.keyboards import (
@@ -25,10 +27,12 @@ async def start(
     callback: CallbackQuery,
     state: FSMContext,
     i18n: I18nContext,
+    container: Container,
     callback_data: StartRegistration | None = None,
 ) -> None:
     """Registration start."""
     if (await state.get_state()) == RegistrationStates.verification:
+        await cancel_registration_email_otp(container, state, callback.from_user.id)
         await state.update_data(
             student=None, otp_code=None, attempts_count=None, max_attempts=None
         )

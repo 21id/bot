@@ -169,5 +169,13 @@
   "web-test-invite-declined": "✅ Taklif rad etildi.",
   "web-test-invite-unavailable": "ℹ️ Bu taklif mavjud emas.",
   "btn-web-test-invite-accept": "Qabul qiliş",
-  "btn-web-test-invite-decline": "Rad etiş"
+  "btn-web-test-invite-decline": "Rad etiş",
+  "community-attached": "✅ Hamjamiyat 21ID tizimiga ulandi.",
+  "community-attach-failed": "❌ Guruhni ulab bo‘lmadi. Yangi havolani guruh egasi sifatida oching.",
+  "community-announcements-usage": "ℹ️ Guruhda /community_announcements on yoki /community_announcements off buyruğını kiriting.",
+  "community-announcements-on": "✅ Guruhdan çiqqaningizdan keyin ham uşbu hamjamiyat e’lonlarini olişingiz mumkin.",
+  "community-announcements-off": "✅ Guruhdan çiqqaningizdan keyin uşbu hamjamiyat e’lonlarini olmaysiz.",
+  "community-warn": "⚠️ Sizga {title} hamjamiyatida ogohlantiriş berildi.\n{reason}",
+  "community-announcements-private-usage": "ℹ️ Guruhdan çiqqandan keyin e’lonlarni olmaslik uçun /community_announcements off buyruğını yuboring.",
+  "community-announcements-private-off": "✅ Guruhdan çiqqaningizdan keyin hamjamiyat e’lonlarini olmaysiz."
 }

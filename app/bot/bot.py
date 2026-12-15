@@ -5,6 +5,7 @@ from app.bootstrap import Container
 from app.infrastructure.auth_channel.consumer import AuthRequestConsumer
 from app.bot.middlewares.error_handler import ErrorMiddleware
 from app.bot.routers import register_handlers
+from app.bot.routers.chat.community import worker as community_worker
 from app.bot.routers.user.web_account import worker as web_account_worker
 from app.bot.i18n.core import I18nCore
 from app.bot.i18n.middleware import I18nMiddleware
@@ -37,6 +38,7 @@ async def main(botapi_token: str, container: Container) -> None:
     consumer = AuthRequestConsumer(container=container, bot=bot)
     consumer_task = asyncio.create_task(consumer.run())
     web_account_task = asyncio.create_task(web_account_worker.run(container, bot))
+    community_task = asyncio.create_task(community_worker.run(container, bot))
 
     try:
         print("Started polling")
@@ -44,7 +46,10 @@ async def main(botapi_token: str, container: Container) -> None:
     finally:
         consumer_task.cancel()
         web_account_task.cancel()
-        await asyncio.gather(consumer_task, web_account_task, return_exceptions=True)
+        community_task.cancel()
+        await asyncio.gather(
+            consumer_task, web_account_task, community_task, return_exceptions=True
+        )
         await bot.session.close()
         await container.s21api_client.close()
         await container.mail_client.close()

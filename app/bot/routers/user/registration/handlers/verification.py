@@ -11,6 +11,7 @@ from app.bot.routers.user.registration.keyboards import (
 )
 from app.bot.routers.user.menu.keyboard import menu as menu_kb
 from app.bot.i18n.core import I18nContext
+from app.bot.utilities.email_otp import registration_subject
 
 from aiogram import F, Bot
 from aiogram.exceptions import TelegramAPIError
@@ -42,26 +43,22 @@ async def code_verification(  # noqa: C901
     student = ParticipantV1DTO.model_validate(await state.get_value("student"))
     response_otp_code = message.text
 
-    try:
-        user_from_db_serialized = await state.get_value("user")
-        if user_from_db_serialized:
-            user_from_db = User.model_validate(user_from_db_serialized)
-        else:
-            user_from_db = None
-    except Exception as e:
-        sentry_sdk.capture_exception(e)
-        user_from_db = await container.user_service.get_by_telegram_id(
-            message.from_user.id
-        )
-
     user_tg_id = message.from_user.id
     keyboard = None
 
     result = await container.verification_service.check(
-        VerificationMethod.EMAIL_OTP, str(user_tg_id), response_otp_code
+        VerificationMethod.EMAIL_OTP,
+        registration_subject(user_tg_id, student.login),
+        response_otp_code,
     )
 
     if not result or not result.passed:
+        student_account = await container.user_service.get_by_nickname(student.login)
+        await container.communities.log_student_event(
+            student_account.id if student_account else None,
+            "registration_verification",
+            "expired" if result is None else "failed",
+        )
         # Missing challenge (expired) is treated as exhausted
         if not result or result.remaining < 0:
             text = i18n.get("verification-exhausted", nickname=student.login)
@@ -94,15 +91,15 @@ async def code_verification(  # noqa: C901
                 remaining=result.remaining,
             )
     else:
+        verified_owner = await container.user_service.get_by_nickname(student.login)
         if await container.user_service.telegram_id_taken(
             user_tg_id,
-            exclude_user_id=str(user_from_db.id) if user_from_db else None,
+            exclude_user_id=verified_owner.id if verified_owner else None,
         ):
             await state.clear()
             await message.reply(i18n.get("join-invite-already-registered"))
             return
 
-        verified_owner = await container.user_service.get_by_nickname(student.login)
         if (
             verified_owner
             and verified_owner.is_verified
@@ -118,17 +115,27 @@ async def code_verification(  # noqa: C901
             )
             return
 
-        if user_from_db:
-            user = user_from_db
-        else:
-            user = User(
-                **student.model_dump(), is_verified=True, telegram_id=user_tg_id
-            )
+        user = verified_owner or User(
+            **student.model_dump(), is_verified=True, telegram_id=user_tg_id
+        )
 
         # DuplicateUserError propagates to ErrorMiddleware (shows client_message)
         await container.verification_service.complete(
             user, VerificationMethod.EMAIL_OTP, user_tg_id
         )
+
+        stored = await container.user_service.get_by_telegram_id(user_tg_id)
+        if stored:
+            await container.user_service.update_telegram_username(
+                stored, message.from_user.username
+            )
+            if not user.id:
+                await container.communities.log_student_event(
+                    stored.id, "registration_otp", "delivered_email"
+                )
+            await container.communities.log_student_event(
+                stored.id, "registration_verification", "verified"
+            )
 
         joined_chat = False
         if await state.get_value("is_joining_chat"):

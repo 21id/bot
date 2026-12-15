@@ -186,5 +186,13 @@
   "web-test-invite-declined": "✅ Invitation declined.",
   "web-test-invite-unavailable": "ℹ️ This invitation is unavailable.",
   "btn-web-test-invite-accept": "Accept",
-  "btn-web-test-invite-decline": "Decline"
+  "btn-web-test-invite-decline": "Decline",
+  "community-attached": "✅ Community linked to 21ID.",
+  "community-attach-failed": "❌ Could not link this group. Open a fresh link as the group owner.",
+  "community-announcements-usage": "ℹ️ Use /community_announcements on or /community_announcements off in the group.",
+  "community-announcements-on": "✅ You can receive announcements from this community after leaving.",
+  "community-announcements-off": "✅ You will stop receiving announcements from this community after leaving.",
+  "community-warn": "⚠️ You received a warning in {title}.\n{reason}",
+  "community-announcements-private-usage": "ℹ️ Send /community_announcements off to stop receiving announcements from all communities you leave.",
+  "community-announcements-private-off": "✅ You will no longer receive announcements from communities after leaving."
 }
