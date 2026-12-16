@@ -1,6 +1,7 @@
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.routers.chat.community.join_links import allows_link, remember_request
 from app.bot.routers.user.approve_join.router import router
 from app.bot.routers.user.approve_join.keyboard import join_request as join_request_kb
 from app.bot.i18n.core import I18nContext
@@ -37,10 +38,29 @@ async def join_request(  # noqa: C901
         return
 
     user = await container.user_service.get_by_telegram_id(user_id)
+    invite_link = (
+        chat_join_request.invite_link.invite_link
+        if chat_join_request.invite_link
+        else None
+    )
+    await remember_request(container, chat_id, user_id, invite_link)
+    links = container.mongo.db["web_community_join_links"]
+    managed = await container.mongo.db["chat"].find_one(
+        {
+            "chat_id": chat_id,
+            "managed_join_links": True,
+        }
+    ) or await links.find_one({"community_id": chat.community_id})
+    if managed and not await allows_link(container, chat, user, invite_link):
+        try:
+            await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
+        except TelegramAPIError as e:
+            sentry_sdk.capture_exception(e)
+        return
 
     if user and user.is_verified:
         # If user can't be accepted due to chat settings - deny his request
-        if not chat.allows(user.parallel):
+        if not await allows_link(container, chat, user, invite_link):
             try:
                 await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             except TelegramAPIError as e:
