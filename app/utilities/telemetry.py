@@ -1,8 +1,10 @@
 import re
 from typing import Any
+from uuid import uuid4
 
 from sentry_sdk.types import Event, Hint
 
+_EVENT_ID = re.compile(r"[0-9a-f]{32}\Z", re.ASCII)
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z", re.ASCII)
 _MODULE = re.compile(r"app(?:\.[A-Za-z_][A-Za-z0-9_]*)*\Z", re.ASCII)
 _FUNCTION = re.compile(
@@ -46,7 +48,14 @@ def sanitize_event(event: Event, hint: Hint) -> Event | None:
     if not exceptions:
         return None
 
-    sanitized: Event = {"exception": {"values": exceptions}, "platform": "python"}
+    event_id = event.get("event_id")
+    if not isinstance(event_id, str) or not _EVENT_ID.fullmatch(event_id):
+        event_id = uuid4().hex
+    sanitized: Event = {
+        "event_id": event_id,
+        "exception": {"values": exceptions},
+        "platform": "python",
+    }
     level = event.get("level")
     if level in {"fatal", "error", "warning", "info", "debug"}:
         sanitized["level"] = level

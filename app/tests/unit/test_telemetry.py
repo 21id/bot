@@ -1,14 +1,30 @@
 import json
+import re
+from typing import Any, cast
 
 from app.utilities.telemetry import sanitize_event
 
 import pytest
+import sentry_sdk
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
+from sentry_sdk.types import Event
 
 SECRET = "private@example.com token=secret otp=123456 telegram_id=987654"
+EVENT_ID = "0123456789abcdef0123456789abcdef"
+
+
+class RecordingTransport(Transport):
+    def __init__(self) -> None:
+        super().__init__()
+        self.envelopes: list[Envelope] = []
+
+    def capture_envelope(self, envelope: Envelope) -> None:
+        self.envelopes.append(envelope)
 
 
 def test_exception_event_keeps_only_code_identity() -> None:
-    event = {
+    event: dict[str, Any] = {
         "exception": {
             "values": [
                 {
@@ -53,14 +69,19 @@ def test_exception_event_keeps_only_code_identity() -> None:
         "server_name": SECRET,
         "environment": SECRET,
         "unknown_future_sdk_field": SECRET,
+        "event_id": EVENT_ID,
+        "timestamp": SECRET,
         "level": "error",
         "platform": "python",
         "release": "1.2.3",
     }
 
-    sanitized = sanitize_event(event, {"original_exception": ValueError(SECRET)})
+    sanitized = sanitize_event(
+        cast(Event, event), {"original_exception": ValueError(SECRET)}
+    )
 
     assert sanitized == {
+        "event_id": EVENT_ID,
         "exception": {
             "values": [
                 {
@@ -94,12 +115,14 @@ def test_exception_event_keeps_only_code_identity() -> None:
         {"exception": {"values": [{"type": SECRET, "value": SECRET}]}},
     ],
 )
-def test_non_exception_and_unsafe_exception_events_are_dropped(event: dict) -> None:
-    assert sanitize_event(event, {}) is None
+def test_non_exception_and_unsafe_exception_events_are_dropped(
+    event: dict[str, Any],
+) -> None:
+    assert sanitize_event(cast(Event, event), {}) is None
 
 
 def test_untrusted_metadata_and_frame_identifiers_are_removed() -> None:
-    event = {
+    event: dict[str, Any] = {
         "exception": {
             "values": [
                 {
@@ -122,9 +145,72 @@ def test_untrusted_metadata_and_frame_identifiers_are_removed() -> None:
         "level": SECRET,
         "platform": SECRET,
         "release": SECRET,
+        "event_id": EVENT_ID,
     }
 
-    assert sanitize_event(event, {}) == {
+    assert sanitize_event(cast(Event, event), {}) == {
+        "event_id": EVENT_ID,
         "exception": {"values": [{"type": "RuntimeError"}]},
         "platform": "python",
     }
+
+
+@pytest.mark.parametrize(
+    "event_id",
+    [None, "", SECRET, "A" * 32, "a" * 31, "a" * 33, 123, ["a" * 32]],
+)
+def test_missing_or_invalid_event_ids_are_replaced(event_id: object) -> None:
+    event: dict[str, Any] = {"exception": {"values": [{"type": "RuntimeError"}]}}
+    if event_id is not None:
+        event["event_id"] = event_id
+
+    sanitized = sanitize_event(cast(Event, event), {})
+
+    assert sanitized is not None
+    generated_id = sanitized["event_id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", generated_id)
+    assert sanitized == {
+        "event_id": generated_id,
+        "exception": {"values": [{"type": "RuntimeError"}]},
+        "platform": "python",
+    }
+
+
+def test_sdk_capture_delivers_sanitized_exception_envelope() -> None:
+    transport = RecordingTransport()
+    with (
+        sentry_sdk.new_scope() as scope,
+        sentry_sdk.Client(
+            dsn="https://public@example.invalid/1",
+            transport=transport,
+            default_integrations=False,
+            auto_enabling_integrations=False,
+            before_send=sanitize_event,
+        ) as client,
+    ):
+        scope.set_client(client)
+        scope.set_user({"email": "private@example.com"})
+        scope.set_extra("payload", SECRET)
+        scope.set_tag("identity", SECRET)
+        scope.add_breadcrumb(message=SECRET)
+        try:
+            raise RuntimeError(SECRET)
+        except RuntimeError as error:
+            event_id = scope.capture_exception(error)
+        client.flush()
+
+    assert event_id is not None
+    assert re.fullmatch(r"[0-9a-f]{32}", event_id)
+    assert len(transport.envelopes) == 1
+    envelope = transport.envelopes[0]
+    event = envelope.get_event()
+    assert event is not None
+    assert event["event_id"] == event_id
+    assert envelope.headers["event_id"] == event_id
+    assert event["exception"]["values"][0]["type"] == "RuntimeError"
+    assert set(event) <= {"event_id", "exception", "platform", "level", "release"}
+    payload = envelope.serialize()
+    for secret in SECRET.split():
+        assert secret.encode() not in payload
+    assert b'"value"' not in payload
+    assert b'"vars"' not in payload
