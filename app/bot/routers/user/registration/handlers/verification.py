@@ -1,6 +1,7 @@
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.routers.chat.community.join_links import allows_link
 from app.domain.user.user import User
 from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
@@ -140,7 +141,7 @@ async def code_verification(  # noqa: C901
         joined_chat = False
         if await state.get_value("is_joining_chat"):
             joined_chat = await approve_pending_join(
-                message, bot, state, container, user, i18n
+                message, bot, state, container, stored or user, i18n
             )
         try:
             campus = user.campus.short_name if user.campus else "-"
@@ -175,7 +176,16 @@ async def approve_pending_join(
         return False
     chat_id = int(pending_chat_id)
     chat = await container.chat_service.get_by_telegram_id(chat_id)
-    if not chat or not chat.allows(user.parallel):
+    pending = await container.mongo.db["web_community_join_requests"].find_one(
+        {"chat_id": chat_id, "telegram_id": user_tg_id}
+    )
+    if (
+        not chat
+        or not chat.is_configured
+        or not await allows_link(
+            container, chat, user, pending.get("invite_link") if pending else None
+        )
+    ):
         try:
             await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
         except TelegramAPIError as e:

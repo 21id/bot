@@ -213,7 +213,14 @@ async def nickname(  # noqa: C901
                 await reply_edit.answer(request, text=text, answer_=True)
                 acceptance_requirements = True
             else:
-                acceptance_requirements = chat.allows(student.parallelName)
+                managed = await container.mongo.db["web_community_join_links"].find_one(
+                    {"community_id": chat.community_id}
+                )
+                # Managed rules require the persisted verified identity, checked
+                # again with the exact Telegram link after registration completes.
+                acceptance_requirements = bool(managed) or chat.allows(
+                    student.parallelName
+                )
 
             if not acceptance_requirements:
                 try:
