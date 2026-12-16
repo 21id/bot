@@ -6,6 +6,7 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.routers.chat.community.identity import render_id_post
+from app.bot.routers.chat.community.join_links import poll_links
 from app.bot.routers.chat.community.router import (
     moderation_permission,
     sync_telegram_managers,
@@ -47,6 +48,7 @@ async def run(container: Container, bot: Bot) -> None:
         _poll(container, bot, "community_announcement", _announce),
         _poll(container, bot, "community_id_refresh", _refresh),
         _poll(container, bot, "student_cancellations", _cancel),
+        poll_links(container, bot),
         _sync_history(container),
         _sync_managers(container, bot),
     )

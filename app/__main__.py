@@ -3,6 +3,7 @@ from os import getenv
 
 from app.bootstrap import bootstrap
 from app.bot.bot import main as start_bot
+from app.utilities.telemetry import sanitize_event
 
 import sentry_sdk
 
@@ -148,8 +149,11 @@ if __name__ == "__main__":
             dsn=getenv("SENTRY_DSN"),
             environment=getenv("ENVIRONMENT", "production"),
             traces_sample_rate=0,
+            profiles_sample_rate=0,
             send_default_pii=False,
             include_local_variables=False,
+            max_breadcrumbs=0,
+            before_send=sanitize_event,
         )
 
     # Integer params check (before casting)
