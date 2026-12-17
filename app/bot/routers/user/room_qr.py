@@ -95,7 +95,7 @@ async def issue_code(telegram_id: int) -> tuple[str, int]:
                 if response.status != 200:
                     raise Unavailable
                 data = await response.json(content_type=None)
-    except (aiohttp.ClientError, TimeoutError, ValueError):
+    except aiohttp.ClientError, TimeoutError, ValueError:
         raise Unavailable from None
     code = data.get("code") if isinstance(data, dict) else None
     ttl = data.get("expires_in") if isinstance(data, dict) else None
