@@ -84,9 +84,9 @@ async def issue_code(telegram_id: int) -> tuple[str, int]:
     ):
         raise Unavailable
     try:
-        async with aiohttp.ClientSession(
-            timeout=aiohttp.ClientTimeout(total=6)
-        ) as http:
+        async with (
+            aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as http
+        ):
             async with http.post(
                 origin + "/api/room-identity/issue",
                 json={"telegram_id": telegram_id},

@@ -42,7 +42,9 @@ async def test_decide_is_atomic_and_bound_to_live_terminal_record() -> None:
     assert query["state"] == "pending"
     assert "$gt" in query["expires_at"]
     assert update["$set"] == {
-        "state": "approved", "subject": "a" * 24, "telegram_id": 7
+        "state": "approved",
+        "subject": "a" * 24,
+        "telegram_id": 7,
     }
     assert not await logins.decide("bad.*", 7, "a" * 24, True)
     assert len(TerminalDecision(action="a", handle=handle).pack()) <= 64
