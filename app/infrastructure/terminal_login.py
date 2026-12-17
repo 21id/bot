@@ -43,7 +43,12 @@ class TerminalLogins:
 
     @staticmethod
     def _pending(scan: dict[str, Any]) -> dict[str, Any]:
-        return {"purpose": "terminal", "state": "pending", "expires_at": {"$gt": datetime.now(UTC)}, **scan}
+        return {
+            "purpose": "terminal",
+            "state": "pending",
+            "expires_at": {"$gt": datetime.now(UTC)},
+            **scan,
+        }
 
     async def preview(self, token: str) -> tuple[dict[str, Any], str] | None:
         """Return the pending request and its callback handle, if still live."""
@@ -54,13 +59,17 @@ class TerminalLogins:
         )
         return (record, digest[:32]) if record else None
 
-    async def decide(self, handle: str, telegram_id: int, subject: str, approve: bool) -> bool:
+    async def decide(
+        self, handle: str, telegram_id: int, subject: str, approve: bool
+    ) -> bool:
         """Atomically approve or deny a live request on behalf of a verified student."""
         if not _PREFIX.fullmatch(handle):
             return False
         decision: dict[str, Any] = {"state": "denied"}
         if approve:
-            decision = {"state": "approved", "subject": subject, "telegram_id": telegram_id}
+            decision = {
+                "state": "approved", "subject": subject, "telegram_id": telegram_id
+            }
         result = await self.records.update_one(
             self._pending({"scan": {"$regex": f"^{handle}"}}), {"$set": decision}
         )

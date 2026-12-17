@@ -14,7 +14,9 @@ def decode_qr(data: bytes) -> str | None:
     if image is None:
         return None
     detector = cv2.QRCodeDetector()
-    for candidate in (image, cv2.resize(image, None, fx=2, fy=2), cv2.bitwise_not(image)):
+    for candidate in (
+        image, cv2.resize(image, None, fx=2, fy=2), cv2.bitwise_not(image)
+    ):
         text, _, _ = detector.detectAndDecode(candidate)
         if text:
             return text

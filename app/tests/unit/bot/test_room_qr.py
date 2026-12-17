@@ -63,7 +63,9 @@ async def test_unverified_or_unknown_never_calls_web_app(monkeypatch) -> None:
 
 
 async def test_service_failure_fails_closed_without_image(monkeypatch) -> None:
-    monkeypatch.setattr(room_qr, "issue_code", AsyncMock(side_effect=room_qr.Unavailable))
+    monkeypatch.setattr(
+        room_qr, "issue_code", AsyncMock(side_effect=room_qr.Unavailable)
+    )
     m = message()
     await room_qr.room_qr(m, container(True), i18n())
     m.answer_photo.assert_not_called()

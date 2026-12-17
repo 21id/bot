@@ -1,7 +1,7 @@
 """/roomqr: a short-lived personal QR for room cameras, issued by the web app.
 
-The sender is the trusted Telegram user. The code, its image and the service token are never
-logged or stored; the QR is rendered in memory and the message deletes itself.
+The sender is the trusted Telegram user. The code, its image and the service token
+are never logged or stored; the QR is rendered in memory and deletes itself.
 """
 
 import asyncio
@@ -27,25 +27,37 @@ _tasks: set[asyncio.Task] = set()
 
 TEXTS = {
     "en": {
-        "caption": "Show this QR to the room camera. It works once and expires in {s} s; the message will be deleted.",
+        "caption": (
+            "Show this QR to the room camera. It works once and expires in {s} s; "
+            "the message will be deleted."
+        ),
         "denied": "Room QR is available to verified students only.",
         "failed": "Could not create a room QR right now. Try again later.",
         "wait": "Please wait a few seconds.",
     },
     "ru": {
-        "caption": "Покажите этот QR камере комнаты. Он одноразовый и действует {s} с; сообщение будет удалено.",
+        "caption": (
+            "Покажите этот QR камере комнаты. Он одноразовый и действует {s} с; "
+            "сообщение будет удалено."
+        ),
         "denied": "QR для комнат доступен только верифицированным студентам.",
         "failed": "Сейчас не удалось создать QR. Попробуйте позже.",
         "wait": "Подождите несколько секунд.",
     },
     "uz": {
-        "caption": "Bu QR kodni xona kamerasiga ko'rsating. U bir marta ishlaydi va {s} soniyada tugaydi; xabar o'chiriladi.",
+        "caption": (
+            "Bu QR kodni xona kamerasiga ko'rsating. U bir marta ishlaydi va "
+            "{s} soniyada tugaydi; xabar o'chiriladi."
+        ),
         "denied": "Xona QR kodi faqat tasdiqlangan talabalar uchun.",
         "failed": "Hozir QR yaratib bo'lmadi. Keyinroq urinib ko'ring.",
         "wait": "Bir necha soniya kuting.",
     },
     "tg": {
-        "caption": "Ин QR-ро ба камераи ҳуҷра нишон диҳед. Он як бор кор мекунад ва пас аз {s} сония тамом мешавад; паём нест карда мешавад.",
+        "caption": (
+            "Ин QR-ро ба камераи ҳуҷра нишон диҳед. Он як бор кор мекунад ва "
+            "пас аз {s} сония тамом мешавад; паём нест карда мешавад."
+        ),
         "denied": "QR-и ҳуҷра танҳо барои донишҷӯёни тасдиқшуда аст.",
         "failed": "Ҳоло QR сохта нашуд. Баъдтар кӯшиш кунед.",
         "wait": "Якчанд сония интизор шавед.",
@@ -54,6 +66,7 @@ TEXTS = {
 
 
 def text(i18n: I18nContext, key: str, **kw: object) -> str:
+    """Format the room QR message in the sender's locale."""
     table = TEXTS.get(str(i18n.locale).split("_")[0], TEXTS["en"])
     return table[key].format(**kw)
 
@@ -66,10 +79,14 @@ async def issue_code(telegram_id: int) -> tuple[str, int]:
     """Ask the web app for a personal code; fail closed on any irregularity."""
     origin = os.environ.get("ROOM_IDENTITY_URL", "").rstrip("/")
     token = os.environ.get("ROOM_BOT_TOKEN", "")
-    if len(token) < 32 or not origin.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+    if len(token) < 32 or not origin.startswith(
+        ("https://", "http://localhost", "http://127.0.0.1")
+    ):
         raise Unavailable
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as http:
+        async with aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=6)
+        ) as http:
             async with http.post(
                 origin + "/api/room-identity/issue",
                 json={"telegram_id": telegram_id},
@@ -81,8 +98,14 @@ async def issue_code(telegram_id: int) -> tuple[str, int]:
                 data = await response.json(content_type=None)
     except (aiohttp.ClientError, TimeoutError, ValueError):
         raise Unavailable from None
-    code, ttl = data.get("code") if isinstance(data, dict) else None, data.get("expires_in") if isinstance(data, dict) else None
-    if not isinstance(code, str) or not CODE.match(code) or type(ttl) is not int or not 1 <= ttl <= 120:
+    code = data.get("code") if isinstance(data, dict) else None
+    ttl = data.get("expires_in") if isinstance(data, dict) else None
+    if (
+        not isinstance(code, str)
+        or not CODE.match(code)
+        or type(ttl) is not int
+        or not 1 <= ttl <= 120
+    ):
         raise Unavailable
     return code, ttl
 
@@ -108,6 +131,7 @@ async def _expire(message: Message, delay: float) -> None:
 
 @router.message(PRIVATE, Command("roomqr"))
 async def room_qr(message: Message, container: Container, i18n: I18nContext) -> None:
+    """Send verified students a protected, short-lived room QR."""
     sender = message.from_user
     if sender is None or sender.is_bot:
         return
@@ -126,7 +150,9 @@ async def room_qr(message: Message, container: Container, i18n: I18nContext) -> 
     except Unavailable:
         await message.answer(text(i18n, "failed"))
         return
-    sent = await message.answer_photo(photo, caption=text(i18n, "caption", s=ttl), protect_content=True)
+    sent = await message.answer_photo(
+        photo, caption=text(i18n, "caption", s=ttl), protect_content=True
+    )
     task = asyncio.create_task(_expire(sent, ttl))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)

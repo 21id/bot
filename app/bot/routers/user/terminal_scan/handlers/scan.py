@@ -1,5 +1,4 @@
 import io
-from typing import Any
 
 from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
@@ -7,6 +6,7 @@ from app.bot.routers.user.terminal_scan.callback import TerminalDecision
 from app.bot.routers.user.terminal_scan.decode import decode_qr
 from app.bot.routers.user.terminal_scan.router import router
 from app.infrastructure.terminal_login import parse_link
+from app.domain.user.user import User
 
 from aiogram import Bot, F
 from aiogram.filters import Command
@@ -28,7 +28,7 @@ class Scanning(StatesGroup):
     waiting = State()
 
 
-async def _verified(container: Container, telegram_id: int) -> Any:
+async def _verified(container: Container, telegram_id: int) -> User | None:
     user = await container.user_service.get_by_telegram_id(telegram_id)
     return user if user is not None and user.is_verified is True else None
 
@@ -75,7 +75,11 @@ async def _preview(
 
 @router.message(PRIVATE, F.photo)
 async def photo(
-    message: Message, bot: Bot, state: FSMContext, container: Container, i18n: I18nContext
+    message: Message,
+    bot: Bot,
+    state: FSMContext,
+    container: Container,
+    i18n: I18nContext,
 ) -> None:
     """Decode a QR photo; the largest size gives the best chance."""
     if await state.get_state() != Scanning.waiting.state:
