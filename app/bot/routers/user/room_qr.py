@@ -83,10 +83,9 @@ async def issue_code(telegram_id: int) -> tuple[str, int]:
         ("https://", "http://localhost", "http://127.0.0.1")
     ):
         raise Unavailable
+    timeout = aiohttp.ClientTimeout(total=6)
     try:
-        async with (
-            aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as http
-        ):
+        async with aiohttp.ClientSession(timeout=timeout) as http:
             async with http.post(
                 origin + "/api/room-identity/issue",
                 json={"telegram_id": telegram_id},
