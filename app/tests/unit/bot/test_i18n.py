@@ -1,5 +1,6 @@
 import json
 import string
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bot.i18n.core import I18nCore
@@ -86,7 +87,7 @@ def test_locale_placeholders_match_en(locale):
     assert mismatched == {}
 
 
-async def test_middleware_prefers_fsm_language(i18n_core):
+async def test_middleware_prefers_db_language_over_fsm(i18n_core):
     state = MagicMock()
     state.get_value = AsyncMock(return_value="ru")
     db_user = MagicMock(language="uz")
@@ -96,7 +97,7 @@ async def test_middleware_prefers_fsm_language(i18n_core):
     handler = AsyncMock()
 
     await I18nMiddleware(i18n_core)(handler, MagicMock(), data)
-    assert data["i18n"].locale == "ru"
+    assert data["i18n"].locale == "uz"
     assert data["db_user"] is db_user
 
 
@@ -112,3 +113,36 @@ async def test_middleware_uses_db_language_then_default(i18n_core):
     data = {}
     await I18nMiddleware(i18n_core)(AsyncMock(), MagicMock(), data)
     assert data["i18n"].locale == "en" and data["db_user"] is None
+
+
+class _State:
+    def __init__(self, lang):
+        self._lang = lang
+
+    async def get_value(self, key):
+        return self._lang
+
+
+def _resolver():
+    core = SimpleNamespace(available_locales=["en", "ru"], default_locale="en")
+    return I18nMiddleware(core)
+
+
+def _resolve_data(db, fsm):
+    user = SimpleNamespace(language=db) if db is not None else None
+    return {"db_user": user, "state": _State(fsm)}
+
+
+@pytest.mark.parametrize(
+    ("db", "fsm", "expected"),
+    [
+        ("ru", "en", "ru"),  # DB beats stale FSM
+        (None, "ru", "ru"),  # unregistered: FSM fallback
+        ("", "ru", "ru"),  # no DB language: FSM fallback
+        ("xx", "ru", "ru"),  # unknown DB language ignored
+        ("xx", "yy", "en"),  # nothing supported: default
+        (None, None, "en"),
+    ],
+)
+async def test_resolve_locale_precedence(db, fsm, expected):
+    assert await _resolver()._resolve_locale(_resolve_data(db, fsm)) == expected

@@ -23,6 +23,7 @@ from app.infrastructure.verification.email_otp import (
     EmailOtpProvider,
     MigrationOtpProvider,
 )
+from app.infrastructure.terminal_login import TerminalLogins
 from app.infrastructure.web_accounts import WebAccounts
 
 from redis.asyncio import Redis
@@ -50,6 +51,11 @@ class Container:
     def communities(self) -> CommunityRepository:
         """Community management storage shared with the web API."""
         return CommunityRepository(self.mongo)
+
+    @cached_property
+    def terminal_logins(self) -> TerminalLogins:
+        """Terminal sign-in records shared with the auth API."""
+        return TerminalLogins(self.mongo)
 
 
 async def bootstrap(
