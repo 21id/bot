@@ -88,9 +88,7 @@ async def inline_query(  # noqa: C901
                 sentry_sdk.capture_exception(e)
                 coalition = None
             if coalition:
-                full_description += i18n.get(
-                    "inline-tribe", tribe=coalition.name
-                )
+                full_description += i18n.get("inline-tribe", tribe=coalition.name)
 
             if user.is_verified:
                 full_description += i18n.get("inline-verified")

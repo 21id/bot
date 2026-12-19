@@ -48,6 +48,10 @@
   "migration-otp-email-error": "Could not send the email. Please try again.",
   "migration-otp-email-sent": "📩 Code sent to {email}!",
   "migration-otp-cancel": "Cancelled. Send your School 21 nickname to start again.",
+  "nickname-pincode-prompt": "⚠️ {nickname} is already registered to another Telegram account, which can't be reached — it may have been deleted.\n\n🔐 Enter the pincode for this account to move it to your current Telegram account.\n\nℹ️ If you don't have a pincode, contact @megaplov.",
+  "pincode-wrong": "❌ Wrong pincode. {remaining} attempt(s) left.\n\nℹ️ Please try again.",
+  "pincode-exhausted": "⚠️ Too many wrong pincode attempts.\n\nℹ️ Send your School 21 nickname again to try later.",
+  "pincode-expired": "⚠️ Pincode migration is no longer available.\n\nℹ️ Send your School 21 nickname again to restart.",
 
   "menu-greeting": "👋 Hi, {nickname}!",
   "communities-text": "List of all public communities that are part of the 21ID ecosystem",

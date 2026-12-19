@@ -49,9 +49,7 @@ async def join_request(  # noqa: C901
                 or coalition.name.strip().lower() != chat.tribe.strip().lower()
             ):
                 try:
-                    await bot(
-                        DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id)
-                    )
+                    await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
                 except TelegramAPIError as e:
                     sentry_sdk.capture_exception(e)
 

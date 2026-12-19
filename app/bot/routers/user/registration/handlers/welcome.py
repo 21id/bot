@@ -14,7 +14,11 @@ from aiogram.fsm.context import FSMContext
 @router.message(StateFilter(None), CommandStart(), F.chat.type == "private")
 @router.callback_query(StateFilter(None), RegistrationMenu.filter())
 @router.callback_query(
-    StateFilter(RegistrationStates.verification, RegistrationStates.nickname),
+    StateFilter(
+        RegistrationStates.verification,
+        RegistrationStates.nickname,
+        RegistrationStates.pincode,
+    ),
     RegistrationMenu.filter(),
 )
 async def welcome(
@@ -24,6 +28,7 @@ async def welcome(
     if await state.get_state() in [
         RegistrationStates.verification,
         RegistrationStates.nickname,
+        RegistrationStates.pincode,
     ]:
         # Preserve language across state clear
         lang = await state.get_value("language")

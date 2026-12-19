@@ -48,6 +48,10 @@
   "migration-otp-email-error": "Xatni yuborib bo'lmadi. Qayta urinib ko'ring.",
   "migration-otp-email-sent": "📩 Kod {email} manziliga yuborildi!",
   "migration-otp-cancel": "Bekor qilindi. Qaytadan boshlash uchun School 21 nikneymingizni yuboring.",
+  "nickname-pincode-prompt": "⚠️ {nickname} boshqa Telegram akkauntiga ro'yxatdan o'tgan, lekin u bilan bog'lanib bo'lmadi — u o'chirilgan bo'lishi mumkin.\n\n🔐 Akkauntni joriy Telegram akkauntingizga o'tkazish uchun uning pincode'ini kiriting.\n\nℹ️ Agar sizda pincode bo'lmasa, @megaplov bilan bog'laning.",
+  "pincode-wrong": "❌ Pincode noto'g'ri. Qolgan urinishlar: {remaining}.\n\nℹ️ Qayta urinib ko'ring.",
+  "pincode-exhausted": "⚠️ Pincode uchun juda ko'p noto'g'ri urinish.\n\nℹ️ Keyinroq urinish uchun School 21 nikneymingizni qayta yuboring.",
+  "pincode-expired": "⚠️ Pincode orqali o'tkazish endi mavjud emas.\n\nℹ️ Qaytadan boshlash uchun School 21 nikneymingizni qayta yuboring.",
 
   "menu-greeting": "👋 Salom, {nickname}!",
   "communities-text": "21ID ekotizimiga kiruvchi barcha ochiq jamoalar ro'yxati",

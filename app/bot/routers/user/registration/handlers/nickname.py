@@ -118,6 +118,16 @@ async def nickname(  # noqa: C901
 
             if tg_sent:
                 text = i18n.get("nickname-otp-prompt", nickname=nickname_)
+                next_state = RegistrationStates.migration_otp
+                next_keyboard = migration_otp_kb.get(i18n)
+            elif user.pincode_hash:
+                # Old Telegram account is unreachable (deleted or blocked the bot)
+                await container.verification_service.cancel(
+                    VerificationMethod.MIGRATION_OTP, migration_subject
+                )
+                text = i18n.get("nickname-pincode-prompt", nickname=nickname_)
+                next_state = RegistrationStates.pincode
+                next_keyboard = nickname_back_kb.get(i18n, set_change_bt_flag=True)
             else:
                 # Telegram unreachable — fall back to email automatically
                 email_subject = f"[{otp}] 21ID Migration OTP Code"
@@ -146,16 +156,16 @@ async def nickname(  # noqa: C901
                     nickname=nickname_,
                     email=original_email,
                 )
+                next_state = RegistrationStates.migration_otp
+                next_keyboard = migration_otp_kb.get(i18n)
 
             await state.update_data(
                 migration_original_nickname=nickname_,
                 migration_original_user_id=str(user.id),
             )
-            await state.set_state(RegistrationStates.migration_otp)
+            await state.set_state(next_state)
 
-            await reply_edit.answer(
-                request, text=text, reply_markup=migration_otp_kb.get(i18n)
-            )
+            await reply_edit.answer(request, text=text, reply_markup=next_keyboard)
             return
 
     student = await container.s21api_client.get_student_by_nickname(nickname_)

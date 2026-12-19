@@ -8,3 +8,4 @@ class RegistrationStates(StatesGroup):
     verification = State()
     welcome = State()
     migration_otp = State()
+    pincode = State()

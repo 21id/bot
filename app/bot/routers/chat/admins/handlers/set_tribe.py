@@ -21,7 +21,10 @@ async def set_tribe(
     """Setting tribe (coalition) name, which is allowed to join the chat."""
     tribe: str | None = command.args
     if not tribe:
-        text = "Invalid tribe!\\nUse a coalition name\\n\\nFor example: /set_tribe Capybaras"
+        text = (
+            "Invalid tribe!\nUse a coalition name\n\n"
+            "For example: /set_tribe Capybaras"
+        )
         await message.reply(text)
         return
 
@@ -29,5 +32,7 @@ async def set_tribe(
 
     await container.chat_service.set_tribe(message.chat.id, tribe)
 
-    text = f"Successfully set tribe to {tribe}!\\nJoin requests are checked against it."
+    text = (
+        f"Successfully set tribe to {tribe}!\n" "Join requests are checked against it."
+    )
     await message.reply(text)

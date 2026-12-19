@@ -10,6 +10,7 @@ from .handlers import (
     set_chat_description,
     set_tribe,
     manual_mention,
+    members_status,
 )
 
 from aiogram import Router

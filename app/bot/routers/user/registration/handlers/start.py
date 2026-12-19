@@ -17,7 +17,11 @@ from aiogram.fsm.context import FSMContext
     StateFilter(None), UserExists(exists=False), StartRegistration.filter()
 )
 @router.callback_query(
-    StateFilter(RegistrationStates.verification, RegistrationStates.nickname),
+    StateFilter(
+        RegistrationStates.verification,
+        RegistrationStates.nickname,
+        RegistrationStates.pincode,
+    ),
     UserVerified(verified=False),
     ChangeNickname.filter(),
 )

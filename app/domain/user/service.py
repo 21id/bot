@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import datetime, UTC
 from typing import AsyncGenerator
 
@@ -137,4 +139,28 @@ class UserService:
                 "$set": {"telegram_id": new_tg_id, "is_verified": True},
                 "$unset": {"migration_attempts": ""},
             },
+        )
+
+    @staticmethod
+    def hash_pincode(pincode: str) -> str:
+        """Hash account pincode for storage."""
+        return hashlib.sha256(pincode.encode()).hexdigest()
+
+    async def set_pincode(self, user_id: str, pincode: str) -> None:
+        """Set (replace) a user's account migration pincode."""
+        await self.repo.update(
+            user_id, {"$set": {"pincode_hash": self.hash_pincode(pincode)}}
+        )
+
+    async def clear_pincode(self, user_id: str) -> None:
+        """Drop a user's pincode after it was used."""
+        await self.repo.update(user_id, {"$unset": {"pincode_hash": ""}})
+
+    @staticmethod
+    def pincode_matches(user: User, pincode: str) -> bool:
+        """Check entered pincode against the stored hash in constant time."""
+        if not user.pincode_hash:
+            return False
+        return secrets.compare_digest(
+            user.pincode_hash, UserService.hash_pincode(pincode)
         )

@@ -45,6 +45,7 @@ class User(BaseModel_):
     invite_otp: Annotated[str | None, OmitIfNone()] = None
     invite_expires_at: Annotated[datetime | None, OmitIfNone()] = None
     migration_attempts: Annotated[dict | None, OmitIfNone()] = None
+    pincode_hash: Annotated[str | None, OmitIfNone()] = None
     language: Annotated[str | None, OmitIfNone()] = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
