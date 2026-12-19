@@ -22,6 +22,7 @@
   "nickname-otp-sent": "Thanks!\n📩 Now let's confirm that you are {nickname}.\n\n1. Open your School 21 mailbox ({email}, which forwards to your Personal Email).\n2. Find the 6-digit code from 21ID.\n3. Send the code here, or tap the link in the email.\n\n⚠️ Please check your spam folder too, because the email can land there.\n\nWant to change your nickname? Use the button below.",
   "nickname-email-error": "❗️ Failed to send the email.\n\n✍️ If it keeps happening, contact @megaplov (21ID developer).",
   "nickname-email-unreachable": "⚠️ Sorry, {nickname}. We couldn't deliver your code to your mailbox. We apologize for the trouble.\n\nℹ️ Send your nickname again to get a new code. If it still doesn't arrive, contact @megaplov.",
+  "nickname-tribe-denied": "⚠️ Sorry, {nickname}!\n\nYou can't join '{chat_title}': it's only for the {tribe} tribe members.\n\nIf you think this is a mistake, contact @megaplov.\n\n- - - - -\n\n🪪 You can still join 21ID, just without joining {chat_title}. Follow the steps below to register.",
   "nickname-chat-denied": "⚠️ Sorry, {nickname}!\n\nYou can't join '{chat_title}' under its join policy:\nIntensive allowed: {intensive}\nCore allowed: {core}\n\nIf you think this is a mistake, contact @megaplov.\n\n- - - - -\n\n🪪 You can still join 21ID, just without joining {chat_title}. Follow the steps below to register.",
   "chat-not-configured": "⚠️ Chat '{chat_title}' isn't set up in 21ID yet, so your join request was declined.\n\n✍️ Ask the chat admins to set it up, or contact @megaplov.",
 
@@ -54,10 +55,12 @@
 
   "search-usage": "How to search:\n/search daemonpr - by nickname\n/search @username - by Telegram username\n/search 182481972 - by Telegram user ID\nOr reply to a message with /search",
   "search-not-found": "❌ No user found in 21ID.",
+  "search-tribe": "\n🛡 Tribe: {tribe}",
 
   "inline-title": "👤 {nickname}: 21ID 🪪",
   "inline-short-desc": "Student at {campus}, wave {wave}",
   "inline-full-desc": "👤 {nickname} is a student at {campus}, wave {wave}",
+  "inline-tribe": "\n🛡 Tribe: {tribe}",
   "inline-awp-in": "\n🖥 {nickname} is logged in to cluster {cluster} at {row}.{number}",
   "inline-awp-out": "\n🖥 {nickname} is not on campus right now",
   "inline-verified": "\n\n✅ This user is registered in 21ID, so you can contact them with the buttons below",
@@ -67,6 +70,7 @@
   "inline-student-title": "🎓 {nickname}",
   "inline-student-short": "Student at {campus}, wave {wave}",
   "inline-student-full": "🎓 {nickname} is a student at {campus}, wave {wave}",
+  "inline-student-tribe": "\n🛡 Tribe: {tribe}",
   "inline-student-awp-in": "\n🖥 {nickname} is logged in to cluster {cluster} at {row}.{number}",
   "inline-student-awp-out": "\n🖥 {nickname} is not on campus right now",
   "inline-student-can-invite": "\n\n❌ This student isn't registered in 21ID, so you can't contact them right away.\n\n🪪 But you can invite them to 21ID with the button below. We'll let them know you're looking for them.",
@@ -98,6 +102,7 @@
   "manual-mention-not-found": "❌ User {nickname} not found!",
   "join-request-error": "⚠️ Something went wrong while accepting your request.\n\nPlease send a new request, or contact @megaplov.",
   "join-request-verify": "🔗 To join '{chat_title}', you first need to verify your School 21 student status.\n\nTap the button below to start verification.",
+  "join-request-tribe-denied": "⚠️ Sorry, {nickname}!\n\nYou can't join '{chat_title}': it's only for the {tribe} tribe members.\n\n✍️ If you think this is a mistake, contact @megaplov.",
   "chat-join-welcome": "👋 Hi {nickname}, welcome to '{chat_title}'!",
   "chat-join-message": "\n\nJoin message:\n{text}",
   "cancel-nothing": "There's nothing to cancel, but okay!\n\n✅ Cancelled.",

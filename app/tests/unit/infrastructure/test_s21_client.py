@@ -144,6 +144,22 @@ async def test_403_raises(client):
             await client.get_student_by_nickname("jdoe")
 
 
+async def test_coalition_ok(client):
+    with aioresponses() as m:
+        m.get(
+            f"{STUDENT_URL}/coalition",
+            payload={"coalitionId": 319, "name": "Capybaras", "rank": 20},
+        )
+        coalition = await client.get_student_coalition_by_nickname("jdoe")
+    assert coalition.name == "Capybaras"
+
+
+async def test_coalition_not_found(client):
+    with aioresponses() as m:
+        m.get(f"{STUDENT_URL}/coalition", status=404)
+        assert await client.get_student_coalition_by_nickname("jdoe") is None
+
+
 async def test_workstation_empty_body_is_none(client):
     with aioresponses() as m:
         m.get(f"{STUDENT_URL}/workstation", status=200, body="")

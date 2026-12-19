@@ -39,6 +39,31 @@ async def join_request(  # noqa: C901
     user = await container.user_service.get_by_telegram_id(user_id)
 
     if user and user.is_verified:
+        # Chat may be restricted to one tribe (coalition) members only
+        if chat.tribe:
+            coalition = await container.s21api_client.get_student_coalition_by_nickname(
+                user.nickname
+            )
+            if (
+                not coalition
+                or coalition.name.strip().lower() != chat.tribe.strip().lower()
+            ):
+                try:
+                    await bot(
+                        DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id)
+                    )
+                except TelegramAPIError as e:
+                    sentry_sdk.capture_exception(e)
+
+                text = i18n.get(
+                    "join-request-tribe-denied",
+                    nickname=user.nickname,
+                    chat_title=chat_title,
+                    tribe=chat.tribe,
+                )
+                await bot.send_message(user_id, text=text)
+                return
+
         # If user can't be accepted due to chat settings - deny his request
         acceptance_requirements = (
             user.parallel != "Core program" and chat.intensive_allowed

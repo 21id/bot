@@ -8,6 +8,7 @@ from .handlers import (
     set_join_link,
     set_title,
     set_chat_description,
+    set_tribe,
     manual_mention,
 )
 

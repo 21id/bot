@@ -7,6 +7,9 @@ from app.infrastructure.s21.v1.models.auth.session import Session
 from app.infrastructure.s21.v1.models.errors.client_error import S21ClientError
 from app.infrastructure.s21.v1.models.responses.error import ErrorResponseDTO
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
+from app.infrastructure.s21.v1.models.responses.student_coalition import (
+    ParticipantCoalitionV1DTO,
+)
 from app.infrastructure.s21.v1.models.responses.student_workstation import (
     ParticipantWorkstationV1DTO,
 )
@@ -366,6 +369,26 @@ class S21APIClient:
             return None
 
         # And if it's not "Not found" - raising an error
+        return self.handle_error(await self._json_or_text(response), response)
+
+    async def get_student_coalition_by_nickname(
+        self, nickname: str
+    ) -> ParticipantCoalitionV1DTO | None:
+        """Get student's coalition (tribe) by his nickname."""
+        # API requires nickname to be lowercase
+        nickname = quote(nickname.lower(), safe="")
+
+        response = await self.get(f"/v1/participants/{nickname}/coalition")
+
+        if response.status == 200:
+            text = await response.text()
+            if text.strip():
+                data = await response.json()
+                return ParticipantCoalitionV1DTO(**data)
+            return None
+        elif response.status == 404:
+            return None
+
         return self.handle_error(await self._json_or_text(response), response)
 
     async def get_student_workplace_by_nickname(

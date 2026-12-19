@@ -197,21 +197,41 @@ async def nickname(  # noqa: C901
                     student.parallelName == "Core program" and chat.core_allowed
                 ) or (student.parallelName != "Core program" and chat.intensive_allowed)
 
-            if not acceptance_requirements:
+            tribe_mismatch = False
+            if acceptance_requirements and chat and chat.tribe:
+                coalition = (
+                    await container.s21api_client.get_student_coalition_by_nickname(
+                        nickname_
+                    )
+                )
+                tribe_mismatch = (
+                    not coalition
+                    or coalition.name.strip().lower() != chat.tribe.strip().lower()
+                )
+
+            if not acceptance_requirements or tribe_mismatch:
                 try:
                     await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
                 except TelegramAPIError as e:
                     sentry_sdk.capture_exception(e)
 
-                intensive = "✅" if chat.intensive_allowed else "❌"
-                core = "✅" if chat.core_allowed else "❌"
-                text = i18n.get(
-                    "nickname-chat-denied",
-                    nickname=nickname_,
-                    chat_title=chat_title,
-                    intensive=intensive,
-                    core=core,
-                )
+                if tribe_mismatch:
+                    text = i18n.get(
+                        "nickname-tribe-denied",
+                        nickname=nickname_,
+                        chat_title=chat_title,
+                        tribe=chat.tribe,
+                    )
+                else:
+                    intensive = "✅" if chat.intensive_allowed else "❌"
+                    core = "✅" if chat.core_allowed else "❌"
+                    text = i18n.get(
+                        "nickname-chat-denied",
+                        nickname=nickname_,
+                        chat_title=chat_title,
+                        intensive=intensive,
+                        core=core,
+                    )
 
                 await state.update_data(
                     is_joining_chat=False, chat_id=None, chat_title=None

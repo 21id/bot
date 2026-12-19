@@ -108,3 +108,11 @@ class ChatService:
         if res.modified_count == 1:
             return True
         return False
+
+    async def set_tribe(self, chat_id: int, tribe: str | None = None) -> bool:
+        """Setting tribe (coalition) restriction of a chat."""
+        res = await self.repo.update(chat_id, update={"$set": {"tribe": tribe}})
+
+        if res.modified_count == 1:
+            return True
+        return False
