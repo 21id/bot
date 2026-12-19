@@ -30,5 +30,8 @@ class Chat(BaseModel_):
     # Join link, which is used in all communities lists
     join_link: Optional[str] = None
 
+    # Coalition (tribe) name, which restricts join to its members
+    tribe: Optional[str] = None
+
     # Boolean value, which when set to True - marks that chat is a public community
     is_public: Optional[bool] = False

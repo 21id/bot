@@ -7,4 +7,5 @@ class VerificationMethod(StrEnum):
     EMAIL_OTP = "email_otp"
     INVITE = "invite"
     MIGRATION_OTP = "migration_otp"
+    PINCODE = "pincode"
     # FACE_ID = "face_id" - add here together with its provider

@@ -66,6 +66,16 @@ async def search(  # noqa: C901
         f"{nickname_html} ({html.escape(str(user.wave_name))}, {html.escape(campus)})"
     )
 
+    try:
+        coalition = await container.s21api_client.get_student_coalition_by_nickname(
+            user.nickname
+        )
+    except Exception as e:
+        sentry_sdk.capture_exception(e)
+        coalition = None
+    if coalition:
+        local_text += i18n.get("search-tribe", tribe=html.escape(coalition.name))
+
     if user.telegram_id:
         try:
             chat_info = await bot.get_chat(user.telegram_id)

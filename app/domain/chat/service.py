@@ -1,6 +1,7 @@
 from typing import AsyncGenerator
 
 from app.domain.chat.chat import Chat
+from app.domain.chat.member import ChatMember
 from app.infrastructure.mongodb.repositories.chat import ChatRepository
 
 
@@ -108,3 +109,34 @@ class ChatService:
         if res.modified_count == 1:
             return True
         return False
+
+    async def set_tribe(self, chat_id: int, tribe: str | None = None) -> bool:
+        """Setting tribe (coalition) restriction of a chat."""
+        res = await self.repo.update(chat_id, update={"$set": {"tribe": tribe}})
+
+        if res.modified_count == 1:
+            return True
+        return False
+
+    async def track_member(
+        self,
+        chat_id: int,
+        user_id: int,
+        username: str | None = None,
+        full_name: str | None = None,
+    ) -> None:
+        """Remember a chat member seen by the bot."""
+        await self.repo.upsert_member(chat_id, user_id, username, full_name)
+
+    async def untrack_member(self, chat_id: int, user_id: int) -> None:
+        """Forget a chat member who left the chat."""
+        await self.repo.remove_member(chat_id, user_id)
+
+    async def get_members(self, chat_id: int) -> list[ChatMember]:
+        """Get tracked members of a chat."""
+        cursor = self.repo.get_members(chat_id)
+        members: list[ChatMember] = []
+        async for document in cursor:
+            if document:
+                members.append(ChatMember(**document))
+        return members

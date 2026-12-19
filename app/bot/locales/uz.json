@@ -22,6 +22,7 @@
   "nickname-otp-sent": "Rahmat!\n📩 Endi siz haqiqatan {nickname} ekanligingizni tasdiqlaymiz.\n\n1. School 21 pochtangizni oching ({email}, u shaxsiy pochtangizga yo'naltiriladi).\n2. 21ID dan kelgan 6 xonali kodni toping.\n3. Kodni shu yerga yuboring yoki xatdagi havolani bosing.\n\n⚠️ Xat spam papkasiga tushgan bo'lishi mumkin, uni ham tekshiring.\n\nNikneymni o'zgartirmoqchimisiz? Quyidagi tugmadan foydalaning.",
   "nickname-email-error": "❗️ Xatni yuborishda xatolik yuz berdi\n\n✍️ Agar takrorlansa, @megaplov (21ID dasturchisi) bilan bog'laning.",
   "nickname-email-unreachable": "⚠️ Kechirasiz, {nickname}. Kodingiz pochtangizga yetib bormadi. Noqulaylik uchun uzr so'raymiz.\n\nℹ️ Yangi kod olish uchun nikneymingizni qayta yuboring. Baribir kelmasa, @megaplov bilan bog'laning.",
+  "nickname-tribe-denied": "⚠️ Kechirasiz, {nickname}!\n\nSiz «{chat_title}» ga qo'shila olmaysiz: bu chat faqat {tribe} qabilasi a'zolari uchun.\n\nAgar bu xato deb hisoblasangiz, @megaplov bilan bog'laning.\n\n- - - - -\n\n🪪 Lekin siz 21ID ga qo'shilishingiz mumkin, faqat «{chat_title}» ga qo'shilmasdan. Buning uchun quyidagi ko'rsatmalarga amal qiling.",
   "nickname-chat-denied": "⚠️ Kechirasiz, {nickname}!\n\nBu chatning qo'shilish qoidasiga ko'ra, siz «{chat_title}» ga qo'shila olmaysiz:\nIntensive uchun ruxsat: {intensive}\nCore uchun ruxsat: {core}\n\nAgar bu xato deb hisoblasangiz, @megaplov bilan bog'laning.\n\n- - - - -\n\n🪪 Lekin siz 21ID ga qo'shilishingiz mumkin, faqat «{chat_title}» ga qo'shilmasdan. Buning uchun quyidagi ko'rsatmalarga amal qiling.",
   "chat-not-configured": "⚠️ «{chat_title}» chati hali 21ID da sozlanmagan, shuning uchun qo'shilish so'rovingiz rad etildi.\n\n✍️ Chat adminlaridan uni sozlashni so'rang yoki @megaplov bilan bog'laning.",
 
@@ -47,6 +48,10 @@
   "migration-otp-email-error": "Xatni yuborib bo'lmadi. Qayta urinib ko'ring.",
   "migration-otp-email-sent": "📩 Kod {email} manziliga yuborildi!",
   "migration-otp-cancel": "Bekor qilindi. Qaytadan boshlash uchun School 21 nikneymingizni yuboring.",
+  "nickname-pincode-prompt": "⚠️ {nickname} boshqa Telegram akkauntiga ro'yxatdan o'tgan, lekin u bilan bog'lanib bo'lmadi — u o'chirilgan bo'lishi mumkin.\n\n🔐 Akkauntni joriy Telegram akkauntingizga o'tkazish uchun uning pincode'ini kiriting.\n\nℹ️ Agar sizda pincode bo'lmasa, @megaplov bilan bog'laning.",
+  "pincode-wrong": "❌ Pincode noto'g'ri. Qolgan urinishlar: {remaining}.\n\nℹ️ Qayta urinib ko'ring.",
+  "pincode-exhausted": "⚠️ Pincode uchun juda ko'p noto'g'ri urinish.\n\nℹ️ Keyinroq urinish uchun School 21 nikneymingizni qayta yuboring.",
+  "pincode-expired": "⚠️ Pincode orqali o'tkazish endi mavjud emas.\n\nℹ️ Qaytadan boshlash uchun School 21 nikneymingizni qayta yuboring.",
 
   "menu-greeting": "👋 Salom, {nickname}!",
   "communities-text": "21ID ekotizimiga kiruvchi barcha ochiq jamoalar ro'yxati",
@@ -54,10 +59,12 @@
 
   "search-usage": "Qidirish usuli:\n/search daemonpr - nikneym bo'yicha\n/search @username - Telegram foydalanuvchi nomi bo'yicha\n/search 182481972 - Telegram foydalanuvchi ID raqami bo'yicha\nYoki xabarga /search bilan javob bering",
   "search-not-found": "❌ 21ID da foydalanuvchi topilmadi.",
+  "search-tribe": "\n🛡 Qabila: {tribe}",
 
   "inline-title": "👤 {nickname}: 21ID 🪪",
   "inline-short-desc": "{campus} kampusi talabasi, {wave}-oqim",
   "inline-full-desc": "👤 {nickname} — {campus} kampusi talabasi, {wave}-oqim",
+  "inline-tribe": "\n🛡 Qabila: {tribe}",
   "inline-awp-in": "\n🖥 {nickname} hozir {cluster} klasterida, {row}.{number} joyda",
   "inline-awp-out": "\n🖥 {nickname} hozir kampusda emas",
   "inline-verified": "\n\n✅ U 21ID da ro'yxatdan o'tgan, shuning uchun quyidagi tugmalar orqali bog'lanishingiz mumkin",
@@ -67,6 +74,7 @@
   "inline-student-title": "🎓 {nickname}",
   "inline-student-short": "{campus} kampusi talabasi, {wave}-oqim",
   "inline-student-full": "🎓 {nickname} — {campus} kampusi talabasi, {wave}-oqim",
+  "inline-student-tribe": "\n🛡 Qabila: {tribe}",
   "inline-student-awp-in": "\n🖥 {nickname} hozir {cluster} klasterida, {row}.{number} joyda",
   "inline-student-awp-out": "\n🖥 {nickname} hozir kampusda emas",
   "inline-student-can-invite": "\n\n❌ Talaba 21ID da ro'yxatdan o'tmagan, shuning uchun unga hozir bog'lanib bo'lmaydi.\n\n🪪 Lekin quyidagi tugma orqali uni 21ID ga taklif qilishingiz mumkin. Biz unga siz uni qidirayotganingiz haqida xabar yuboramiz.",
@@ -98,6 +106,7 @@
   "manual-mention-not-found": "❌ {nickname} foydalanuvchisi topilmadi!",
   "join-request-error": "⚠️ So'rovingizni qabul qilishda xatolik yuz berdi.\n\nYangi so'rov yuboring yoki @megaplov bilan bog'laning.",
   "join-request-verify": "🔗 «{chat_title}» ga qo'shilish uchun avval School 21 talaba ekanligingizni tasdiqlashingiz kerak.\n\nTasdiqlashni boshlash uchun quyidagi tugmani bosing.",
+  "join-request-tribe-denied": "⚠️ Kechirasiz, {nickname}!\n\nSiz «{chat_title}» ga qo'shila olmaysiz: bu chat faqat {tribe} qabilasi a'zolari uchun.\n\n✍️ Agar bu xato deb hisoblasangiz, @megaplov bilan bog'laning.",
   "chat-join-welcome": "👋 {nickname}, «{chat_title}» ga xush kelibsiz!",
   "chat-join-message": "\n\nQo'shilish xabari:\n{text}",
   "cancel-nothing": "Bekor qilinadigan narsa yo'q, lekin mayli!\n\n✅ Bekor qilindi.",

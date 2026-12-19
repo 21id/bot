@@ -24,3 +24,7 @@ class MongoClient:
     def chat(self) -> AsyncIOMotorCollection:
         """Return chats collection from database."""
         return self.db["chat"]
+
+    def chat_members(self) -> AsyncIOMotorCollection:
+        """Return tracked chat members collection from database."""
+        return self.db["chat_member"]

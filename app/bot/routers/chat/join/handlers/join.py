@@ -30,8 +30,17 @@ async def handle_join(  # noqa: C901
     if not chat_title:
         chat_title = event.chat.title
 
+    # Remember the member so admins can list registered/unregistered users
+    member = event.new_chat_member.user
+    user_tg_id = member.id
+    await container.chat_service.track_member(
+        chat_id=event.chat.id,
+        user_id=user_tg_id,
+        username=member.username,
+        full_name=member.full_name,
+    )
+
     # Checking if user is valid 21ID user
-    user_tg_id = event.new_chat_member.user.id
     user = await container.user_service.get_by_telegram_id(telegram_id=user_tg_id)
     if not user:
         return
@@ -82,3 +91,22 @@ async def handle_join(  # noqa: C901
     except TelegramAPIError:
         # User hasn't started the bot or blocked it - nothing to do
         pass
+
+
+@router.chat_member()
+async def track_member(event: ChatMemberUpdated, container: Container) -> None:
+    """Tracking membership changes (leaves, kicks, promotions) in chats."""
+    chat = await container.chat_service.get_by_telegram_id(chat_id=event.chat.id)
+    if not chat:
+        return
+
+    member = event.new_chat_member.user
+    if event.new_chat_member.status in {"left", "kicked"}:
+        await container.chat_service.untrack_member(event.chat.id, member.id)
+    else:
+        await container.chat_service.track_member(
+            chat_id=event.chat.id,
+            user_id=member.id,
+            username=member.username,
+            full_name=member.full_name,
+        )

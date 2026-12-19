@@ -78,6 +78,18 @@ async def inline_query(  # noqa: C901
             else:
                 full_description += i18n.get("inline-awp-out", nickname=user.nickname)
 
+            try:
+                coalition = (
+                    await container.s21api_client.get_student_coalition_by_nickname(
+                        user.nickname
+                    )
+                )
+            except Exception as e:
+                sentry_sdk.capture_exception(e)
+                coalition = None
+            if coalition:
+                full_description += i18n.get("inline-tribe", tribe=coalition.name)
+
             if user.is_verified:
                 full_description += i18n.get("inline-verified")
             else:
@@ -185,6 +197,20 @@ async def inline_query(  # noqa: C901
                 else:
                     full_description += i18n.get(
                         "inline-student-awp-out", nickname=student.login
+                    )
+
+                try:
+                    coalition = (
+                        await container.s21api_client.get_student_coalition_by_nickname(
+                            student.login
+                        )
+                    )
+                except Exception as e:
+                    sentry_sdk.capture_exception(e)
+                    coalition = None
+                if coalition:
+                    full_description += i18n.get(
+                        "inline-student-tribe", tribe=coalition.name
                     )
 
                 invited_user = await container.user_service.get_by_nickname(
