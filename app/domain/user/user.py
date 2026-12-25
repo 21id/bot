@@ -6,7 +6,7 @@ from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
 from app.domain.verification.record import VerificationRecord
 
-from pydantic import Field, ConfigDict
+from pydantic import AliasChoices, Field, ConfigDict
 
 
 class User(BaseModel_):
@@ -50,6 +50,19 @@ class User(BaseModel_):
     invite_expires_at: Annotated[datetime | None, OmitIfNone()] = None
     migration_attempts: Annotated[dict | None, OmitIfNone()] = None
     language: Annotated[str | None, OmitIfNone()] = None
+
+    # Platform snapshot, refreshed from School 21
+    school_status: Annotated[str | None, OmitIfNone()] = Field(
+        default=None, validation_alias=AliasChoices("school_status", "status")
+    )
+    school_synced_at: Annotated[datetime | None, OmitIfNone()] = None
+
+    # Set when the student blocks the bot, cleared when they unblock it
+    bot_blocked_at: Annotated[datetime | None, OmitIfNone()] = None
+
+    # Student search: listed once search_enabled_at has passed
+    search_notice_sent_at: Annotated[datetime | None, OmitIfNone()] = None
+    search_enabled_at: Annotated[datetime | None, OmitIfNone()] = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     verified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

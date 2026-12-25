@@ -30,7 +30,3 @@ class MongoClient:
     def mass_invite(self) -> AsyncIOMotorCollection[dict[str, Any]]:
         """Return mass-invite links collection from database."""
         return self.db["mass_invite"]
-
-    def notification_requests(self) -> AsyncIOMotorCollection[dict[str, Any]]:
-        """Return notification requests collection from database."""
-        return self.db["notification_request"]

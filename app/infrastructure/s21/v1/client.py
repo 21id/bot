@@ -245,7 +245,7 @@ class S21APIClient:
         elif status in RETRYABLE_STATUSES:
             message = (
                 "❗️Error has occurred on School 21 API side. Please try again, "
-                "it may be one-time error.\n\nIf error persists - contact @megaplov"
+                "it may be one-time error.\n\nIf error persists - use /help"
             )
         else:
             message = f"❗️Error response code: {status}"

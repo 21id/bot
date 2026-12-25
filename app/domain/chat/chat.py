@@ -1,5 +1,6 @@
 from typing import Optional, Annotated
 
+from app.domain.user.status import StudentStatus
 from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
 
@@ -36,6 +37,9 @@ class Chat(BaseModel_):
     intensive_allowed: bool = False
     core_allowed: bool = True
 
+    # Decline join requests of expelled students; off by default
+    block_expelled: bool = False
+
     # ID topic, where bot will send links to users
     id_topic_id: Optional[int] = None
 
@@ -47,6 +51,10 @@ class Chat(BaseModel_):
 
     # Boolean value, which when set to True - marks that chat is a public community
     is_public: Optional[bool] = False
+
+    def blocks(self, school_status: str | None) -> bool:
+        """Check whether the expelled filter rejects this student."""
+        return self.block_expelled and school_status == StudentStatus.EXPELLED.value
 
     def allows(self, parallel: str | None) -> bool:
         """Check whether the chat admits students from this track."""

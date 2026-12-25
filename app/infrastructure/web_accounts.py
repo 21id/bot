@@ -77,7 +77,9 @@ class WebAccounts:
             ):
                 user = await self.users.verify_school_email(
                     User(
-                        **{**student.model_dump(), "login": nickname}, is_verified=True
+                        **{**student.model_dump(), "login": nickname},
+                        is_verified=True,
+                        school_synced_at=now,
                     )
                 )
 
