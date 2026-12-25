@@ -3,6 +3,9 @@ import sentry_sdk
 from app.bootstrap import Container
 from app.domain.verification.method import VerificationMethod
 from app.bot.utilities import reply_edit
+from app.bot.routers.user.registration.handlers.verification import (
+    approve_pending_join,
+)
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.states import RegistrationStates
 from app.bot.routers.user.registration.callback import (
@@ -94,7 +97,7 @@ async def migration_otp(  # noqa: C901
     await container.verification_service.complete(
         original_user, VerificationMethod.MIGRATION_OTP, new_tg_id
     )
-    await state.clear()
+    await state.set_state(None)
     await container.communities.migration_finished(subject, "done")
     await container.communities.request_id_refresh(original_user.id)
     await container.user_service.update_telegram_username(
@@ -114,6 +117,11 @@ async def migration_otp(  # noqa: C901
             )
         except TelegramAPIError as e:
             sentry_sdk.capture_exception(e)
+
+    # Last, so a failure here can't leave the migration half-recorded
+    if await state.get_value("is_joining_chat"):
+        await approve_pending_join(message, bot, state, container, original_user, i18n)
+    await state.clear()
 
 
 @router.callback_query(

@@ -41,7 +41,8 @@ async def start(
 
     if isinstance(callback_data, StartRegistration) and callback_data.approve_join:
         chat_id = callback_data.join_chat_id
-        chat_title = callback_data.join_chat_title
+        chat = await container.chat_service.get_by_telegram_id(chat_id)
+        chat_title = (chat and chat.title) or callback_data.join_chat_title
         await state.update_data(
             is_joining_chat=True, chat_id=chat_id, chat_title=chat_title
         )

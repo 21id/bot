@@ -44,7 +44,11 @@ async def redeem_link(
         await message.reply(i18n.get("mass-invite-not-found"))
         return
 
+    # Preserve language across state clear
+    lang = await state.get_value("language")
     await state.clear()
+    if lang:
+        await state.update_data(language=lang)
     await state.update_data(mi_token=token)
     await state.set_state(MassInviteStates.nickname)
     await message.reply(i18n.get("mass-invite-prompt"))
@@ -193,6 +197,11 @@ async def redeem_code(  # noqa: C901
         await state.set_state(MassInviteStates.nickname)
         await message.reply(failed)
         return
+
+    language = await state.get_value("language")
+    stored = await container.user_service.get_by_telegram_id(telegram_id)
+    if stored and language:
+        await container.user_service.set_language(stored.id, language)
 
     await state.clear()
     await message.reply(

@@ -129,6 +129,9 @@ async def code_verification(  # noqa: C901
             await container.user_service.update_telegram_username(
                 stored, message.from_user.username
             )
+            language = await state.get_value("language")
+            if language:
+                await container.user_service.set_language(stored.id, language)
             if not user.id:
                 await container.communities.log_student_event(
                     stored.id, "registration_otp", "delivered_email"

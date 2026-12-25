@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import datetime, UTC
 
 import sentry_sdk
 
@@ -190,7 +191,12 @@ async def inline_query(  # noqa: C901
                 invited_user = await container.user_service.get_by_nickname(
                     student.login
                 )
-                if invited_user and invited_user.is_invited:
+                invite_expired = bool(
+                    invited_user
+                    and invited_user.invite_expires_at
+                    and invited_user.invite_expires_at < datetime.now(UTC)
+                )
+                if invited_user and invited_user.is_invited and not invite_expired:
                     full_description += i18n.get("inline-student-already-invited")
                     keyboard = None
                 else:

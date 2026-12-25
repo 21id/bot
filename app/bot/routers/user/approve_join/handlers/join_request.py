@@ -80,5 +80,5 @@ async def join_request(  # noqa: C901
         text = i18n.get("join-request-verify", chat_title=chat_title)
 
         # Sending a message with "Start verification" button with special feature flag
-        keyboard = join_request_kb.get(chat_id=chat_id, chat_title=chat_title)
+        keyboard = join_request_kb.get(chat_id=chat_id)
         await bot.send_message(user_id, text, reply_markup=keyboard)
