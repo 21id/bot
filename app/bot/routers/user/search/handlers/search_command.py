@@ -28,11 +28,13 @@ async def search(  # noqa: C901
     """Search for a 21ID user by nickname, @username, Telegram user ID, or reply."""
     user = None
 
-    if message.reply_to_message and message.reply_to_message.from_user:
-        target_tg_id = message.reply_to_message.from_user.id
-        user = await container.user_service.get_by_telegram_id(target_tg_id)
+    # Telegram marks every plain message in a topic as a reply to the topic's root
+    reply = message.reply_to_message
+    if reply and message.is_topic_message:
+        if reply.message_id == message.message_thread_id:
+            reply = None
 
-    elif command.args:
+    if command.args:
         args = command.args.strip()
 
         if args.startswith("@"):
@@ -43,11 +45,15 @@ async def search(  # noqa: C901
                 # Username not resolvable by bot
                 pass
 
-        elif args.isdigit():
+        # Longer numbers don't fit into MongoDB's 64-bit integers
+        elif args.isascii() and args.isdigit() and len(args) <= 18:
             user = await container.user_service.get_by_telegram_id(int(args))
 
         else:
             user = await container.user_service.get_by_nickname(args.lower())
+
+    elif reply and reply.from_user:
+        user = await container.user_service.get_by_telegram_id(reply.from_user.id)
 
     else:
         await message.reply(i18n.get("search-usage"))
