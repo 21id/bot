@@ -19,6 +19,7 @@ class StartRegistration(CallbackData, prefix="welcome_reg_start"):
     # Params for join request
     approve_join: bool = False
     join_chat_id: int = 0
+    # Only set in buttons sent before titles were dropped from callback data
     join_chat_title: str = ""
 
 

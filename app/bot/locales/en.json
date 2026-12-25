@@ -95,6 +95,7 @@
   "account-migration-error": "⚠️ Something went wrong. Please try again.",
   "account-migration-success": "✅ Your account has been migrated!\n\nPlease start the bot from your new Telegram account.",
 
+  "manual-mention-usage": "⚠️ Provide a nickname. Example: /manual_mention daemonpr",
   "manual-mention-not-found": "❌ User {nickname} not found!",
   "join-request-error": "⚠️ Something went wrong while accepting your request.\n\nPlease send a new request, or contact @megaplov.",
   "join-request-verify": "🔗 To join '{chat_title}', you first need to verify your School 21 student status.\n\nTap the button below to start verification.",

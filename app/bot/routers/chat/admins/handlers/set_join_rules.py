@@ -12,12 +12,12 @@ async def allow_intensive(
     """Setting 'allow_intensive' in chat settings."""
     action: str = command.args
     positive_actions = ["true", "yes"]
-    negative_actions = ["deny", "no"]
+    negative_actions = ["false", "deny", "no"]
     allowed_actions = [*positive_actions, *negative_actions]
 
     if action not in allowed_actions:
         text = (
-            "Invalid action!\nUse true/yes or deny/no\n\n"
+            "Invalid action!\nUse true/yes or false/deny/no\n\n"
             "For example: /allow_intensive false"
         )
         await message.reply(text)
@@ -44,13 +44,13 @@ async def allow_core(
     """Setting 'allow_core' in chat settings."""
     action: str = command.args
     positive_actions = ["true", "yes"]
-    negative_actions = ["deny", "no"]
+    negative_actions = ["false", "deny", "no"]
     allowed_actions = [*positive_actions, *negative_actions]
 
     if action not in allowed_actions:
         text = (
-            "Invalid action!\nUse true/yes or deny/no\n\n"
-            "For example: /allow_intensive false"
+            "Invalid action!\nUse true/yes or false/deny/no\n\n"
+            "For example: /allow_core false"
         )
         await message.reply(text)
 

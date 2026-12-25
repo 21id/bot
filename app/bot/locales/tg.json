@@ -95,6 +95,7 @@
   "account-migration-error": "⚠️ Чизе хато рафт. Лутфан, бори дигар кӯшиш кунед.",
   "account-migration-success": "✅ Аккаунти шумо бомуваффақият кӯчонида шуд!\n\nЛутфан, ботро аз аккаунти нави Telegram-и худ оғоз кунед.",
 
+  "manual-mention-usage": "⚠️ Номи лақабро нависед. Мисол: /manual_mention daemonpr",
   "manual-mention-not-found": "❌ Корбар {nickname} ёфт нашуд!",
   "join-request-error": "⚠️ Ҳангоми қабули дархости шумо хато рух дод.\n\nДархости нав фиристед ё ба @megaplov нависед.",
   "join-request-verify": "🔗 Барои ҳамроҳ шудан ба «{chat_title}» аввал мақоми донишҷӯи School 21-и худро тасдиқ кунед.\n\nБарои оғози тасдиқ тугмаи зеринро пахш кунед.",

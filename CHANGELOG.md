@@ -22,6 +22,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 - The bot receives Telegram updates through a webhook instead of long polling. It requires `WEBHOOK_BASE_URL` (HTTPS), `WEBHOOK_SECRET_TOKEN` and `WEBHOOK_LISTEN_PORT`; the webhook is re-registered on every start. See `docs/webhook.md`.
 
+### Fixed
+- `/search <nickname>` in a forum topic returned the topic creator: an explicit argument now wins over a reply, and the topic's root message no longer counts as one.
+- `/search` no longer fails on malformed or oversized Telegram IDs.
+- `/allow_intensive` and `/allow_core` accept `false`; `/manual_mention` ignores nickname case and explains its usage; `/set_id_topic` reports an unregistered chat.
+- The verification button is sent for groups whose title is long or contains `:`.
+- A pending join request is processed after an account migration by code.
+- The language chosen before registration is kept after it.
+- Students whose invitation has expired can be invited again from inline search.
+
 ### Security
 - Webhook secret rotation: set `WEBHOOK_SECRET_TOKEN_PREVIOUS` to keep accepting the old secret while Telegram switches to the new one; secrets are validated and compared in constant time.
 
