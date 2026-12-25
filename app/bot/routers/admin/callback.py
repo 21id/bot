@@ -48,3 +48,9 @@ class MassForwardCancel(CallbackData, prefix="adm_mf_no"):
     """Abort the prepared mass forward."""
 
     token: str = Field(pattern=r"^[0-9a-f]{16}$")
+
+
+class LiftPause(CallbackData, prefix="adm_lift"):
+    """Lift the pause put on a sender after mass-notification reports."""
+
+    sender_id: str = Field(pattern=r"^[0-9a-f]{24}$")

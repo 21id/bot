@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, UTC
 
 from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
-from app.bot.routers.admin.callback import NotificationPause
+from app.bot.routers.admin.callback import LiftPause, NotificationPause
 from app.bot.routers.admin.router import router
 from app.domain.notification.service import NotificationDirection
 
@@ -17,6 +17,20 @@ async def show_notification_pause(callback: CallbackQuery, i18n: I18nContext) ->
     await callback.answer()
     if isinstance(callback.message, Message):
         await callback.message.answer(i18n.get("admin-notification-pause-usage"))
+
+
+@router.callback_query(LiftPause.filter())
+async def lift_report_pause(
+    callback: CallbackQuery,
+    callback_data: LiftPause,
+    container: Container,
+    i18n: I18nContext,
+) -> None:
+    """Let a reported sender notify again."""
+    await container.notification_service.resolve(
+        callback_data.sender_id, str(callback.from_user.id)
+    )
+    await callback.answer(i18n.get("admin-pause-lifted"), show_alert=True)
 
 
 @router.message(Command("notification_pause"))
@@ -45,10 +59,14 @@ async def pause_notifications(
 
     user = await container.user_service.get_by_nickname(nickname)
     if not user or not user.is_verified:
-        await message.answer(i18n.get("notify-target-not-found"))
+        await message.answer(i18n.get("peer-result-not-found"))
         return
 
     await container.user_service.pause_notifications(user.id, direction, until)
+    if not minutes and direction == "send" and message.from_user:
+        await container.notification_service.resolve(
+            str(user.id), str(message.from_user.id)
+        )
     text = i18n.get(
         (
             "admin-notification-pause-set"

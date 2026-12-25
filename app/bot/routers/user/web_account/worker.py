@@ -2,6 +2,7 @@ import asyncio
 
 from app.bootstrap import Container
 from app.bot.routers.user.web_account.delivery import deliver_next
+from app.bot.routers.user.search.delivery import deliver_pending
 from app.bot.routers.user.web_account.keyboard import test_invite as test_invite_kb
 
 from aiogram import Bot
@@ -16,6 +17,7 @@ async def run(container: Container, bot: Bot) -> None:
             container.web_accounts.onboard_next(),
             _notify_next(container, bot),
             deliver_next(container, bot),
+            deliver_pending(container, bot),
             return_exceptions=True,
         )
         for result in results:

@@ -1,19 +1,79 @@
 import re
-from datetime import datetime, UTC
 
 from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
-from app.bot.routers.user.registration.keyboards import (
-    student_deeplink as student_deeplink_kb,
-)
-from app.bot.routers.user.search.callback import SendNotification
+from app.bot.routers.user.search.callback import AskStudent, SendNotification
+from app.bot.routers.user.search.card import student_card
+from app.bot.routers.user.search.delivery import RESULT_KEYS, ask
 from app.bot.routers.user.search.router import router
-from app.domain.notification.service import NotificationOutcome
 from app.domain.user.user import User
 
 from aiogram import Bot
+from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
+
+
+async def _participants(
+    callback: CallbackQuery, nickname: str, container: Container, i18n: I18nContext
+) -> tuple[User, User] | None:
+    """Return the verified sender and recipient, or explain what is missing."""
+    sender = await container.user_service.get_by_telegram_id(callback.from_user.id)
+    if not sender or not sender.is_verified:
+        await callback.answer(i18n.get("notify-not-registered"), show_alert=True)
+        return None
+    nickname = nickname.lower()
+    recipient = (
+        await container.user_service.get_by_nickname(nickname)
+        if re.fullmatch(r"[a-z]{1,8}", nickname)
+        else None
+    )
+    if not recipient or not recipient.is_verified:
+        await callback.answer(i18n.get("peer-result-not-found"), show_alert=True)
+        return None
+    return sender, recipient
+
+
+async def _community_id(callback: CallbackQuery, container: Container) -> str | None:
+    """Return the community of the group the button was pressed in."""
+    message = callback.message
+    if not isinstance(message, Message) or message.chat.type == ChatType.PRIVATE:
+        return None
+    chat = await container.chat_service.get_by_telegram_id(message.chat.id)
+    return chat.community_id if chat else None
+
+
+def _result(result: tuple[str, int], recipient: User, i18n: I18nContext) -> str:
+    outcome, seconds = result
+    return i18n.get(RESULT_KEYS[outcome], nickname=recipient.nickname, seconds=seconds)
+
+
+@router.callback_query(AskStudent.filter())
+async def ask_student(
+    callback: CallbackQuery,
+    callback_data: AskStudent,
+    container: Container,
+    bot: Bot,
+    i18n: I18nContext,
+) -> None:
+    """Notify the found student or ask for their contact."""
+    pair = await _participants(callback, callback_data.nickname, container, i18n)
+    if not pair:
+        return
+    sender, recipient = pair
+    result = await ask(
+        container,
+        bot,
+        callback_data.kind,
+        sender,
+        recipient,
+        await _community_id(callback, container),
+        callback.id,
+    )
+    if result is None:
+        await callback.answer()
+        return
+    await callback.answer(_result(result, recipient, i18n), show_alert=True)
 
 
 @router.callback_query(SendNotification.filter())
@@ -24,83 +84,38 @@ async def notify_user(
     bot: Bot,
     i18n: I18nContext,
 ) -> None:
-    """Record and send a verified student's notification request."""
-    sender = await container.user_service.get_by_telegram_id(callback.from_user.id)
-    if not sender or not sender.is_verified:
-        await callback.answer(i18n.get("notify-not-registered"), show_alert=True)
+    """Handle an old button: notify, and show the finder who they looked for."""
+    pair = await _participants(callback, callback_data.nickname, container, i18n)
+    if not pair:
         return
-
-    nickname = callback_data.nickname.lower()
-    if not re.fullmatch(r"[a-z]{1,8}", nickname):
-        await callback.answer(i18n.get("notify-target-not-found"), show_alert=True)
-        return
-
-    recipient = await container.user_service.get_by_nickname(nickname)
-    if not await container.notification_service.log_request(
-        callback.id, sender.id, nickname, recipient.id if recipient else None
-    ):
+    sender, recipient = pair
+    result = await ask(
+        container,
+        bot,
+        "notify",
+        sender,
+        recipient,
+        await _community_id(callback, container),
+        callback.id,
+    )
+    if result is None:
         await callback.answer()
         return
+    await callback.answer(_result(result, recipient, i18n), show_alert=True)
 
-    outcome, text = await _process_notification(
-        callback, container, bot, i18n, sender, recipient
-    )
-    await container.notification_service.finish(callback.id, outcome)
-    await callback.answer(text, show_alert=True)
-
-
-async def _process_notification(  # noqa: C901
-    callback: CallbackQuery,
-    container: Container,
-    bot: Bot,
-    i18n: I18nContext,
-    sender: User,
-    recipient: User | None,
-) -> tuple[NotificationOutcome, str]:
-    if not recipient or not recipient.is_verified:
-        return "target_unavailable", i18n.get("notify-target-not-found")
-    if not recipient.telegram_id:
-        return "target_unavailable", i18n.get("notify-no-telegram")
     if recipient.id == sender.id:
-        return "self", i18n.get("notify-self", nickname=recipient.nickname)
-
-    now = datetime.now(UTC)
-    if (
-        sender.notification_send_paused_until
-        and sender.notification_send_paused_until > now
-    ):
-        return "sender_restricted", i18n.get("notify-sending-paused")
-    if (
-        recipient.notification_receive_paused_until
-        and recipient.notification_receive_paused_until > now
-    ):
-        return "recipient_muted", i18n.get("notify-receiving-paused")
-
-    rl_key = f"rl:notify:{sender.id}:{recipient.id}"
-    if not await container.redis.set(rl_key, 1, nx=True, ex=300):
-        seconds = max(1, await container.redis.ttl(rl_key))
-        return "rate_limited", i18n.get("rate-limited", seconds=seconds)
-
+        return
+    visibility = await container.notification_service.visibility(
+        str(sender.id), recipient
+    )
+    # Old buttons predate the search delay, so they prove no permission
+    if not visibility.searchable:
+        return
+    text, keyboard = await student_card(
+        container, bot, recipient, i18n, viewer_id=str(sender.id), private=True
+    )
     try:
-        chat_info = await bot.get_chat(callback.from_user.id)
-        if chat_info.has_private_forwards:
-            keyboard = student_deeplink_kb.get(nickname=sender.nickname)
-        else:
-            keyboard = student_deeplink_kb.get(chat_id=callback.from_user.id)
-
-        notify_text = i18n.get(
-            "notify-message",
-            nickname=recipient.nickname,
-            sender=sender.nickname,
-            wave=sender.wave_name,
-            campus=sender.campus.short_name if sender.campus else "-",
-        )
-        await bot.send_message(
-            recipient.telegram_id, notify_text, reply_markup=keyboard
-        )
+        await bot.send_message(callback.from_user.id, text, reply_markup=keyboard)
     except TelegramAPIError:
-        return "delivery_failed", i18n.get(
-            "notify-blocked", nickname=recipient.nickname
-        )
-
-    return "delivered", i18n.get("notify-success", nickname=recipient.nickname)
+        # The finder never opened the bot; the alert above already answered
+        pass

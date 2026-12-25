@@ -1,89 +1,78 @@
-import html
-
-import sentry_sdk
-
 from app.bootstrap import Container
 from app.bot.routers.user.search.router import router
 from app.bot.filters.user_verified import UserVerified
-from app.bot.routers.user.registration.keyboards import (
-    student_deeplink as student_deeplink_kb,
-)
+from app.bot.routers.user.search.card import student_card
 from app.bot.i18n.core import I18nContext
+from app.domain.user.user import User
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 from aiogram.filters import Command, CommandObject
-from aiogram.enums import ParseMode
+from aiogram.enums import ChatType
 
 
-@router.message(Command(commands=["search"]), UserVerified(verified=True))
-async def search(  # noqa: C901
+async def _resolve(
+    message: Message, args: str, container: Container
+) -> tuple[User | None, bool]:
+    """Find a student; also tell whether a Telegram account was the key."""
+    users = container.user_service
+    if args.startswith("@"):
+        user_id = await container.notification_service.find_by_username(args[1:])
+        return (await users.get_by_id(user_id) if user_id else None), True
+    if args.isdecimal():
+        return await users.get_by_telegram_id(int(args)), True
+    if args:
+        return await users.get_by_nickname(args.lower()), False
+    reply = message.reply_to_message
+    if reply and reply.from_user:
+        return await users.get_by_telegram_id(reply.from_user.id), True
+    return None, True
+
+
+@router.message(Command(commands=["find", "search"]), UserVerified(verified=True))
+async def search(
     message: Message,
     command: CommandObject,
     container: Container,
     bot: Bot,
     i18n: I18nContext,
+    db_user: User,
 ) -> None:
-    """Search for a 21ID user by nickname, @username, Telegram user ID, or reply."""
-    user = None
-
-    if message.reply_to_message and message.reply_to_message.from_user:
-        target_tg_id = message.reply_to_message.from_user.id
-        user = await container.user_service.get_by_telegram_id(target_tg_id)
-
-    elif command.args:
-        args = command.args.strip()
-
-        if args.startswith("@"):
-            try:
-                chat_info = await bot.get_chat(args)
-                user = await container.user_service.get_by_telegram_id(chat_info.id)
-            except TelegramAPIError:
-                # Username not resolvable by bot
-                pass
-
-        elif args.isdigit():
-            user = await container.user_service.get_by_telegram_id(int(args))
-
-        else:
-            user = await container.user_service.get_by_nickname(args.lower())
-
-    else:
+    """Find one student and offer what can be done about them."""
+    args = (command.args or "").strip()
+    if not args and not message.reply_to_message:
         await message.reply(i18n.get("search-usage"))
         return
 
-    # Invited-but-unregistered users are treated as non-existent
-    if not user or user.is_invited:
+    user, by_telegram = await _resolve(message, args, container)
+    viewer_id = str(db_user.id)
+    visibility = (
+        await container.notification_service.visibility(viewer_id, user)
+        if user
+        else None
+    )
+    # A hidden Telegram account must not lead back to the student
+    if (
+        not user
+        or not visibility
+        or not visibility.searchable
+        or (by_telegram and not visibility.telegram_linkable)
+    ):
         await message.reply(i18n.get("search-not-found"))
         return
 
-    nickname_html = html.escape(user.nickname)
-    if user.telegram_id:
-        nickname_html = f'<a href="tg://user?id={user.telegram_id}">{nickname_html}</a>'
-    campus = user.campus.short_name if user.campus else "-"
-    local_text = (
-        f"{nickname_html} ({html.escape(str(user.wave_name))}, {html.escape(campus)})"
+    text, keyboard = await student_card(
+        container,
+        bot,
+        user,
+        i18n,
+        viewer_id=viewer_id,
+        private=message.chat.type == ChatType.PRIVATE,
     )
+    await message.answer(text=text, reply_markup=keyboard)
 
-    if user.telegram_id:
-        try:
-            chat_info = await bot.get_chat(user.telegram_id)
-            private = chat_info.has_private_forwards
-        except TelegramAPIError as e:
-            sentry_sdk.capture_exception(e)
-            private = True
-        if not private:
-            keyboard = student_deeplink_kb.get(
-                chat_id=user.telegram_id, nickname=user.nickname
-            )
-        else:
-            keyboard = student_deeplink_kb.get(nickname=user.nickname)
-    else:
-        keyboard = student_deeplink_kb.get(nickname=user.nickname)
 
-    await message.answer(
-        text=local_text,
-        reply_markup=keyboard,
-        parse_mode=ParseMode.HTML,
-    )
+@router.message(Command(commands=["find", "search"]))
+async def search_unverified(message: Message, i18n: I18nContext) -> None:
+    """Search is never anonymous."""
+    await message.reply(i18n.get("notify-not-registered"))

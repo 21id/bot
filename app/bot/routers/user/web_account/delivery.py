@@ -6,21 +6,44 @@ has no idempotency key, so automatically reclaiming it could duplicate a message
 
 from datetime import UTC, datetime, timedelta
 import re
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from app.bootstrap import Container
+from app.bot.i18n.core import I18nContext
+from app.bot.routers.user.search import keyboard as peer_kb
+from app.bot.routers.user.registration.keyboards.student_deeplink import WEB_URL
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from bson import ObjectId
-from motor.motor_asyncio import AsyncIOMotorCollection, AsyncIOMotorDatabase
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
 
-KINDS = ("app_notice", "issuance_notice", "issuance_paid")
+KINDS = (
+    "app_notice",
+    "issuance_notice",
+    "issuance_paid",
+    "delegated_message",
+    "signin_notice",
+)
 CARDS_URL = "https://app.21id.uz/cards"
 PREVIEW_URL = "https://app.21id.uz/issuance-preview.png"
+SECURITY_URL = f"{WEB_URL}/security"
+# Outbox status -> delegated_messages status
+MESSAGE_STATUS = {
+    "delivered": "done",
+    "suppressed": "failed",
+    "ambiguous": "failed",
+    "pending": "pending",
+}
+
+Delivery = tuple[int, str, InlineKeyboardMarkup | None]
 
 
 def _safe_text(value: object, limit: int = 3000) -> str | None:
@@ -36,17 +59,29 @@ def _safe_text(value: object, limit: int = 3000) -> str | None:
     return value
 
 
+async def _message_status(
+    db: AsyncIOMotorDatabase[dict[str, Any]], row: dict[str, Any], status: str
+) -> None:
+    if row["kind"] == "delegated_message":
+        await db["delegated_messages"].update_one(
+            {"_id": row.get("message_id")}, {"$set": {"status": status}}
+        )
+
+
 async def _finish(
-    outbox: AsyncIOMotorCollection[dict[str, Any]],
+    db: AsyncIOMotorDatabase[dict[str, Any]],
     row: dict[str, Any],
     claim: str,
     status: str,
+    *,
+    message_status: str | None = None,
     **fields: object,
 ) -> None:
-    await outbox.update_one(
+    await db["web_delivery_outbox"].update_one(
         {"_id": row["_id"], "status": "sending", "claim_id": claim},
         {"$set": {"status": status, "updated_at": datetime.now(UTC), **fields}},
     )
+    await _message_status(db, row, message_status or MESSAGE_STATUS[status])
 
 
 async def _app_authorized(
@@ -76,7 +111,7 @@ async def _app_authorized(
 
 
 def _issuance_notice(
-    row: dict[str, Any], text: str | None
+    row: dict[str, Any], text: str | None, i18n: I18nContext
 ) -> tuple[str | None, InlineKeyboardMarkup | None]:
     payload = row.get("payload")
     series = row.get("series_id") or (
@@ -95,12 +130,13 @@ def _issuance_notice(
     if not text:
         return text, None
     link = f"https://app.21id.uz/physical?series={series}"
-    text += f"\n{link}\nSynthetic preview: {PREVIEW_URL}"
+    text += f"\n{link}\n{i18n.get('issuance-preview', url=PREVIEW_URL)}"
     markup = InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="Open application", web_app=WebAppInfo(url=link)
+                    text=i18n.get("btn-open-application"),
+                    web_app=WebAppInfo(url=link),
                 )
             ]
         ]
@@ -109,7 +145,10 @@ def _issuance_notice(
 
 
 async def _paid_notice(
-    db: AsyncIOMotorDatabase[dict[str, Any]], row: dict[str, Any], recipient: object
+    db: AsyncIOMotorDatabase[dict[str, Any]],
+    row: dict[str, Any],
+    recipient: object,
+    i18n: I18nContext,
 ) -> str | None:
     # Build from the narrow allowlist, never forward payload text or PII.
     order = row.get("order_id")
@@ -132,15 +171,79 @@ async def _paid_notice(
         and recipient > 0
     ):
         return None
-    return (
-        f"Physical card payment confirmed: {' '.join(name.split())}. "
-        f"Order {order}.\nhttps://app.21id.uz/admin/cards\n{receipt}"
+    heading = i18n.get("payment-confirmed", name=" ".join(name.split()), order=order)
+    return f"{heading}\n{WEB_URL}/admin/cards\n{receipt}"
+
+
+async def _delegated(
+    container: Container,
+    row: dict[str, Any],
+    student: dict[str, Any],
+    i18n: I18nContext,
+) -> tuple[str, InlineKeyboardMarkup] | Literal["blocked"] | None:
+    """Recheck approval, blocks and pauses at the moment of delivery."""
+    db = container.mongo.db
+    app_id, template_id = row.get("app_id"), row.get("template_id")
+    sender_id, message_id = row.get("from_user_id"), row.get("message_id")
+    text = _safe_text(row.get("text"), 4000)
+    if not (
+        text
+        and isinstance(app_id, str)
+        and isinstance(template_id, str)
+        and isinstance(message_id, str)
+        and sender_id
+    ):
+        return None
+    app = await db["web_apps"].find_one({"_id": app_id, "status": "approved"})
+    template = await db["web_app_notice_templates"].find_one(
+        {"_id": template_id, "app_id": app_id, "status": "approved"}
     )
+    sender = await container.user_service.get_by_id(str(sender_id))
+    if not app or not template or not sender or not sender.is_verified:
+        return None
+    service = container.notification_service
+    now = datetime.now(UTC)
+    paused = sender.notification_send_paused_until
+    muted = student.get("notification_receive_paused_until")
+    if (
+        (paused and paused > now)
+        or (muted and muted > now)
+        or await service.is_paused(str(sender.id))
+        or await service.is_blocked(str(student["_id"]), str(sender.id), app_id)
+    ):
+        return "blocked"
+    header = i18n.get(
+        "delegated-header",
+        sender=sender.nickname,
+        app=" ".join(str(row.get("app_name") or app.get("name", "")).split()),
+    )
+    markup = peer_kb.delegated(i18n, sender.nickname, message_id)
+    return f"{header}\n\n{text}", markup
 
 
-async def _prepare_delivery(
+def _signin_notice(
+    row: dict[str, Any], i18n: I18nContext
+) -> tuple[str, InlineKeyboardMarkup]:
+    def value(key: str) -> str:
+        return " ".join(str(row.get(key) or "").split())[:120]
+
+    place = ", ".join(part for part in (value("city"), value("country")) if part)
+    text = i18n.get(
+        "signin-notice",
+        app=value("app_name") or "21ID Web",
+        device=value("device") or "-",
+        place=place or "-",
+    )
+    button = InlineKeyboardButton(
+        text=i18n.get("btn-open-security"), web_app=WebAppInfo(url=SECURITY_URL)
+    )
+    return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
+async def _recipient(
     container: Container, row: dict[str, Any]
-) -> tuple[int, str, InlineKeyboardMarkup | None] | None:
+) -> tuple[dict[str, Any], int, str] | None:
+    """Return the student, the chat to write to and the language to use."""
     db = container.mongo.db
     subject = row.get("subject")
     if not isinstance(subject, (str, ObjectId)):
@@ -151,19 +254,58 @@ async def _prepare_delivery(
     recipient = student.get("telegram_id")
     if not isinstance(recipient, int) or recipient <= 0:
         return None
+    if row["kind"] == "issuance_paid":
+        admin = await db["user"].find_one({"telegram_id": container.admin_id})
+        language = (admin or {}).get("language")
+        return student, container.admin_id, language or "en"
+    if student.get("bot_blocked_at"):
+        return None
+    return student, recipient, student.get("language") or "en"
+
+
+async def _prepare_delivery(
+    container: Container, row: dict[str, Any]
+) -> Delivery | Literal["blocked"] | None:
+    found = await _recipient(container, row)
+    if not found:
+        return None
+    student, recipient, language = found
+    i18n = container.i18n_core.get_context(language)
+    content = await _content(container, row, student, recipient, i18n)
+    if content is None or content == "blocked":
+        return content
+    return recipient, *content
+
+
+async def _content(
+    container: Container,
+    row: dict[str, Any],
+    student: dict[str, Any],
+    recipient: int,
+    i18n: I18nContext,
+) -> tuple[str, InlineKeyboardMarkup | None] | Literal["blocked"] | None:
+    """Build the message for one outbox kind; None suppresses it."""
+    db = container.mongo.db
+    kind = row["kind"]
     text = _safe_text(row.get("text"))
     markup = None
-    if row["kind"] == "app_notice":
+    if kind == "app_notice":
         if not await _app_authorized(db, row, student):
             return None
-    elif row["kind"] == "issuance_notice":
-        text, markup = _issuance_notice(row, text)
+    elif kind == "issuance_notice":
+        text, markup = _issuance_notice(row, text, i18n)
+    elif kind == "issuance_paid":
+        text = await _paid_notice(db, row, recipient, i18n)
+    elif kind == "signin_notice":
+        text, markup = _signin_notice(row, i18n)
     else:
-        recipient = container.admin_id
-        text = await _paid_notice(db, row, recipient)
+        delegated = await _delegated(container, row, student, i18n)
+        if delegated is None or delegated == "blocked":
+            return delegated
+        text, markup = delegated
     if not text:
         return None
-    return recipient, text, markup
+    return text, markup
 
 
 async def _send_delivery(
@@ -175,7 +317,7 @@ async def _send_delivery(
     text: str,
     markup: InlineKeyboardMarkup | None,
 ) -> None:
-    outbox = container.mongo.db["web_delivery_outbox"]
+    db = container.mongo.db
     try:
         message = await bot.send_message(
             recipient,
@@ -188,20 +330,26 @@ async def _send_delivery(
         delay = max(1, exc.retry_after)
         await container.redis.set("rl:web-delivery:global", 1, ex=delay)
         await _finish(
-            outbox,
+            db,
             row,
             claim,
             "pending",
             available_at=datetime.now(UTC) + timedelta(seconds=delay),
         )
+    except TelegramForbiddenError:
+        # Telegram refused outright, so nothing was delivered
+        await container.notification_service.set_bot_blocked(recipient, True)
+        await _finish(db, row, claim, "suppressed")
     except TelegramAPIError:
         # Even an HTTP failure can follow acceptance by Telegram. Do not replay.
-        await _finish(outbox, row, claim, "ambiguous")
+        await _finish(db, row, claim, "ambiguous")
     except Exception:
-        await _finish(outbox, row, claim, "ambiguous")
+        await _finish(db, row, claim, "ambiguous")
         raise
     else:
-        await _finish(outbox, row, claim, "delivered", message_id=message.message_id)
+        await _finish(
+            db, row, claim, "delivered", telegram_message_id=message.message_id
+        )
 
 
 async def deliver_next(container: Container, bot: Bot) -> None:
@@ -227,16 +375,19 @@ async def deliver_next(container: Container, bot: Bot) -> None:
     )
     if not row:
         return
+    db = container.mongo.db
+    await _message_status(db, row, "processing")
     delivery = await _prepare_delivery(container, row)
-    if delivery is None:
-        await _finish(outbox, row, claim, "suppressed")
+    if delivery is None or delivery == "blocked":
+        message_status = "blocked" if delivery == "blocked" else None
+        await _finish(db, row, claim, "suppressed", message_status=message_status)
         return
     recipient, text, markup = delivery
     if not await container.redis.set(
         f"rl:web-delivery:recipient:{recipient}", 1, nx=True, ex=20
     ):
         await _finish(
-            outbox,
+            db,
             row,
             claim,
             "pending",
