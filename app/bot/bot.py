@@ -5,6 +5,7 @@ from app.bootstrap import Container
 from app.infrastructure.auth_channel.consumer import AuthRequestConsumer
 from app.bot.middlewares.error_handler import ErrorMiddleware
 from app.bot.routers import register_handlers
+from app.bot.commands import set_commands
 from app.bot.routers.chat.community import worker as community_worker
 from app.bot.routers.user.web_account import worker as web_account_worker
 from app.bot.i18n.core import I18nCore
@@ -70,6 +71,7 @@ async def main(
         await runner.setup()
         await web.TCPSite(runner, listen_host, listen_port).start()
 
+        await set_commands(bot, i18n_core, container.admin_id)
         # Registered on every startup so token/secret/URL rotation applies.
         await bot.set_webhook(
             url=webhook_url,
