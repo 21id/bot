@@ -107,5 +107,5 @@ Latest releases are created from the main branch.
 ## Contact us
 - [21ID Telegram Channel](https://t.me/ident21)
 - [21ID GitHub Organization](https://github.com/21id)
-- [Aleksey aka. megaplov aka. (daemonpr)](https://t.me/megaplov)
+- In the bot: send /help
 - [Emil aka. lunnaholy (kristana)](https://t.me/lunnaholy)
