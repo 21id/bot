@@ -1,3 +1,7 @@
+import sentry_sdk
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters.callback_data import CallbackData
 
 
@@ -19,7 +23,18 @@ class StartRegistration(CallbackData, prefix="welcome_reg_start"):
     # Params for join request
     approve_join: bool = False
     join_chat_id: int = 0
+    # Only buttons already sent carry it: a title can exceed Telegram's 64 bytes
     join_chat_title: str = ""
+
+    async def chat_title(self, bot: Bot) -> str:
+        """Return the title of the chat being joined."""
+        if self.join_chat_title:
+            return self.join_chat_title
+        try:
+            return (await bot.get_chat(self.join_chat_id)).title or ""
+        except TelegramAPIError as e:
+            sentry_sdk.capture_exception(e)
+            return ""
 
 
 class ChangeNickname(CallbackData, prefix="welcome_reg_change_nickname"):

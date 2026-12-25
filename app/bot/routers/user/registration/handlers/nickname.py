@@ -55,7 +55,7 @@ async def nickname(  # noqa: C901
 
     if callback_data and callback_data.approve_join:
         chat_id = callback_data.join_chat_id
-        chat_title = callback_data.join_chat_title
+        chat_title = await callback_data.chat_title(bot)
         await state.update_data(
             is_joining_chat=True, chat_id=chat_id, chat_title=chat_title
         )
@@ -117,7 +117,8 @@ async def nickname(  # noqa: C901
 
             tg_sent = False
             try:
-                otp_message = i18n.get(
+                owner_i18n = container.i18n_core.get_context(user.language or "en")
+                otp_message = owner_i18n.get(
                     "nickname-migration-otp-spoiler-msg", nickname=nickname_, otp=otp
                 )
                 await bot.send_message(
@@ -189,8 +190,7 @@ async def nickname(  # noqa: C901
         if student.status == StudentStatus.BLOCKED:
             raise Exception(
                 "21ID can't work with BLOCKED students on School 21 Platform. If you "
-                "believe this is a mistake (which could happen) - please contact "
-                "@megaplov"
+                "believe this is a mistake (which could happen) - please use /help"
             )
 
         user_id = request.from_user.id
@@ -218,8 +218,9 @@ async def nickname(  # noqa: C901
                 )
                 # Managed rules require the persisted verified identity, checked
                 # again with the exact Telegram link after registration completes.
-                acceptance_requirements = bool(managed) or chat.allows(
-                    student.parallelName
+                expelled = chat.blocks(student.status.value)
+                acceptance_requirements = not expelled and (
+                    bool(managed) or chat.allows(student.parallelName)
                 )
 
             if not acceptance_requirements:
@@ -228,15 +229,16 @@ async def nickname(  # noqa: C901
                 except TelegramAPIError as e:
                     sentry_sdk.capture_exception(e)
 
-                intensive = "✅" if chat.intensive_allowed else "❌"
-                core = "✅" if chat.core_allowed else "❌"
-                text = i18n.get(
-                    "nickname-chat-denied",
-                    nickname=nickname_,
-                    chat_title=chat_title,
-                    intensive=intensive,
-                    core=core,
-                )
+                if chat.blocks(student.status.value):
+                    text = i18n.get("join-expelled-denied", chat_title=chat_title)
+                else:
+                    text = i18n.get(
+                        "nickname-chat-denied",
+                        nickname=nickname_,
+                        chat_title=chat_title,
+                        intensive="✅" if chat.intensive_allowed else "❌",
+                        core="✅" if chat.core_allowed else "❌",
+                    )
 
                 await state.update_data(
                     is_joining_chat=False, chat_id=None, chat_title=None

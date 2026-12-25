@@ -197,7 +197,7 @@ async def redeem_code(  # noqa: C901
     await state.clear()
     await message.reply(
         i18n.get("mass-invite-success", nickname=nickname),
-        reply_markup=menu_kb.get(i18n),
+        reply_markup=menu_kb.registered(i18n),
     )
     if link.welcome_message:
         try:

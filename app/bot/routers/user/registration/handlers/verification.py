@@ -154,7 +154,7 @@ async def code_verification(  # noqa: C901
             sentry_sdk.capture_exception(e)
 
         text = i18n.get("verification-success", nickname=student.login)
-        keyboard = menu_kb.get(i18n)
+        keyboard = menu_kb.registered(i18n)
         await state.clear()
 
     await message.reply(text, reply_markup=keyboard)
@@ -176,6 +176,7 @@ async def approve_pending_join(
         return False
     chat_id = int(pending_chat_id)
     chat = await container.chat_service.get_by_telegram_id(chat_id)
+    user = await container.student_sync.refresh(user)
     pending = await container.mongo.db["web_community_join_requests"].find_one(
         {"chat_id": chat_id, "telegram_id": user_tg_id}
     )

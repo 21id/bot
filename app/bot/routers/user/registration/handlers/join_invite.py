@@ -44,6 +44,6 @@ async def join_invite(
         text = i18n.get("join-invite-db-error")
     else:
         text = i18n.get("join-invite-success", nickname=user.nickname)
-        keyboard = menu_kb.get(i18n)
+        keyboard = menu_kb.registered(i18n)
 
     await message.reply(text, reply_markup=keyboard)

@@ -2,6 +2,7 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.routers.chat.community.join_links import allows_link, remember_request
+from app.bot.routers.chat.join.welcome import welcome_dm
 from app.bot.routers.user.approve_join.router import router
 from app.bot.routers.user.approve_join.keyboard import join_request as join_request_kb
 from app.bot.i18n.core import I18nContext
@@ -38,6 +39,19 @@ async def join_request(  # noqa: C901
         return
 
     user = await container.user_service.get_by_telegram_id(user_id)
+    if user and user.is_verified:
+        # Rules below must see current platform data
+        user = await container.student_sync.refresh(user)
+        if chat.blocks(user.school_status):
+            try:
+                await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
+                await bot.send_message(
+                    user_id,
+                    text=i18n.get("join-expelled-denied", chat_title=chat_title),
+                )
+            except TelegramAPIError as e:
+                sentry_sdk.capture_exception(e)
+            return
     invite_link = (
         chat_join_request.invite_link.invite_link
         if chat_join_request.invite_link
@@ -86,19 +100,10 @@ async def join_request(  # noqa: C901
             await bot.send_message(user_id, text=i18n.get("join-request-error"))
             return
 
-        text = i18n.get(
-            "chat-join-welcome", nickname=user.nickname, chat_title=chat_title
-        )
-
-        # Adding chat description
-        if chat.desc_on_join:
-            text += i18n.get("chat-join-message", text=chat.desc_on_join)
-
-        # Send welcome message
-        await bot.send_message(user_id, text=text)
+        await welcome_dm(container, bot, chat, user, user_id)
     else:
         text = i18n.get("join-request-verify", chat_title=chat_title)
 
         # Sending a message with "Start verification" button with special feature flag
-        keyboard = join_request_kb.get(chat_id=chat_id, chat_title=chat_title)
+        keyboard = join_request_kb.get(i18n, chat_id)
         await bot.send_message(user_id, text, reply_markup=keyboard)

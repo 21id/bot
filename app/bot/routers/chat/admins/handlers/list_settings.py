@@ -15,6 +15,7 @@ async def list_settings(message: Message, container: Container) -> None:
             f"⚙️ Chat: {message.chat.title}\n"
             f"Join rules:\n- Intensive: {"✅ Yes" if chat.intensive_allowed else "❌ No"}"
             f"\n- Core: {"✅ Yes" if chat.core_allowed else "❌ No"}\n"
+            f"- Block expelled: {"✅ Yes" if chat.block_expelled else "❌ No"}\n"
             f"ID Topic set: {"✅ Yes" if chat.id_topic_id else "❌ No"}\n"
             f"Message on join: {chat.desc_on_join}"
         )

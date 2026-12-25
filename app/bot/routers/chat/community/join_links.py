@@ -36,6 +36,8 @@ async def allows_link(
     container: Container, chat: Chat, user: User | None, invite_link: str | None
 ) -> bool:
     """Apply managed policy before falling back to historical chat defaults."""
+    if user and chat.blocks(user.school_status):
+        return False
     links = container.mongo.db["web_community_join_links"]
     policy = (
         await links.find_one(

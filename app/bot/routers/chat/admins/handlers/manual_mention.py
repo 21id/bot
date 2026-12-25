@@ -19,20 +19,21 @@ async def manual_mention(
     i18n: I18nContext,
 ) -> None:
     """Sending 'id message' in chat."""
-    nickname: str = command.args
+    nickname = (command.args or "").strip().lstrip("@").lower()
 
     user = await container.user_service.get_by_nickname(nickname)
 
     # Invited-but-unregistered users are treated as non-existent
     if not user or user.is_invited:
         await message.reply(
-            i18n.get("manual-mention-not-found", nickname=html.escape(str(nickname)))
+            i18n.get("manual-mention-not-found", nickname=html.escape(nickname))
         )
         return
 
     if message.bot is None:
         return
-    text, keyboard = await render_id_post(message.bot, user)
+    owner_i18n = container.i18n_core.get_context(user.language or "en")
+    text, keyboard = await render_id_post(message.bot, user, owner_i18n)
     post = await message.answer(
         text=text, reply_markup=keyboard, parse_mode=ParseMode.HTML
     )

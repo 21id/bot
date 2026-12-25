@@ -1,3 +1,4 @@
+from datetime import datetime, UTC
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bot.routers.chat.admins.handlers.manual_mention import manual_mention
@@ -136,7 +137,13 @@ async def invited_and_verified(user_service, campus):
         User(nickname="invitee", campus=campus, is_verified=False, invite_otp="inv-otp")
     )
     await user_service.upsert(
-        User(nickname="member", campus=campus, is_verified=True, telegram_id=555)
+        User(
+            nickname="member",
+            campus=campus,
+            is_verified=True,
+            telegram_id=555,
+            search_enabled_at=datetime.now(UTC),
+        )
     )
 
 
@@ -157,7 +164,7 @@ async def test_invited_hidden_from_manual_mention(
 
     msg = _message("/manual_mention member")
     msg.bot = AsyncMock()
-    msg.bot.get_chat.return_value = MagicMock(has_private_forwards=True)
+    msg.bot.me.return_value = MagicMock(username="bot")
     container.chat_service.get_by_telegram_id = AsyncMock(return_value=None)
     await manual_mention(
         message=msg,
@@ -169,6 +176,7 @@ async def test_invited_hidden_from_manual_mention(
 
 
 async def test_invited_hidden_from_search(container, i18n, bot, invited_and_verified):
+    viewer = await container.user_service.get_by_nickname("member")
     msg = _message("/search invitee")
     await search(
         message=msg,
@@ -176,19 +184,23 @@ async def test_invited_hidden_from_search(container, i18n, bot, invited_and_veri
         container=container,
         bot=bot,
         i18n=i18n,
+        db_user=viewer,
     )
     msg.reply.assert_awaited_once_with(i18n.get("search-not-found"))
 
     msg = _message("/search member")
-    bot.get_chat.return_value = MagicMock(has_private_forwards=False)
+    msg.chat.type = "private"
     await search(
         message=msg,
         command=CommandObject(args="member"),
         container=container,
         bot=bot,
         i18n=i18n,
+        db_user=viewer,
     )
-    assert "tg://user?id=555" in msg.answer.await_args.kwargs["text"]
+    assert "tg://" not in msg.answer.await_args.kwargs["text"]
+    keyboard = msg.answer.await_args.kwargs["reply_markup"].inline_keyboard
+    assert keyboard[0][0].web_app.url == "https://app.21id.uz/students/member"
 
 
 async def test_email_code_cannot_verify_a_different_student(

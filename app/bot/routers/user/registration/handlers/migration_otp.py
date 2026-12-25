@@ -10,6 +10,7 @@ from app.bot.routers.user.registration.callback import (
     SendMigrationOtpEmail,
 )
 from app.bot.routers.user.registration.keyboards import migration_otp_kb
+from app.bot.routers.user.menu.keyboard import menu as menu_kb
 from app.bot.i18n.core import I18nContext
 
 from aiogram import Bot
@@ -104,13 +105,20 @@ async def migration_otp(  # noqa: C901
         original_user_id, "migration_verification", "verified"
     )
 
-    await reply_edit.answer(message, text=i18n.get("migration-otp-success"))
+    await reply_edit.answer(
+        message,
+        text=i18n.get("migration-otp-success"),
+        reply_markup=menu_kb.get(i18n),
+    )
 
     if old_tg_id and old_tg_id != new_tg_id:
+        old_i18n = container.i18n_core.get_context(original_user.language or "en")
         try:
             await bot.send_message(
                 old_tg_id,
-                i18n.get("migration-old-account-notice", nickname=original_nickname),
+                old_i18n.get(
+                    "migration-old-account-notice", nickname=original_nickname
+                ),
             )
         except TelegramAPIError as e:
             sentry_sdk.capture_exception(e)

@@ -67,3 +67,35 @@ async def allow_core(
         f"Setting will propagate immediately."
     )
     await message.reply(text)
+
+
+@router.message(Command(commands=["block_expelled"]))
+async def block_expelled(
+    message: Message, command: CommandObject, container: Container
+) -> None:
+    """Setting 'block_expelled' in chat settings."""
+    action: str = command.args
+    positive_actions = ["true", "yes"]
+    negative_actions = ["deny", "no"]
+    allowed_actions = [*positive_actions, *negative_actions]
+
+    if action not in allowed_actions:
+        text = (
+            "Invalid action!\nUse true/yes or deny/no\n\n"
+            "For example: /block_expelled yes"
+        )
+        await message.reply(text)
+
+        return
+
+    # Only join requests are affected, current members stay
+    result = False
+    if action in positive_actions:
+        result = True
+    await container.chat_service.set_block_expelled(message.chat.id, result)
+
+    text = (
+        f"Successfully set 'block_expelled' to {action}!\n"
+        f"Setting will propagate immediately."
+    )
+    await message.reply(text)

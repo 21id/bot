@@ -106,7 +106,7 @@ def verification_service(redis, mailer, user_service) -> VerificationService:
 
 @pytest.fixture
 def container(
-    user_service, verification_service, mailer, redis, migrated_mongo
+    user_service, verification_service, mailer, redis, migrated_mongo, i18n_core
 ) -> Container:
     """App container on real Mongo/Redis with mocked S21 API and mailer."""
     school = AsyncMock()
@@ -127,4 +127,5 @@ def container(
         web_accounts=WebAccounts(migrated_mongo, user_service, school),
         mongo=migrated_mongo,
         admin_id=999,
+        i18n_core=i18n_core,
     )

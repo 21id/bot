@@ -18,6 +18,7 @@ from app.infrastructure.s21.v1.models.auth.credentials import Credentials
 from app.infrastructure.s21.v1.client import S21APIClient
 from app.infrastructure.mongodb.repositories.user import UserRepository
 from app.domain.user.service import UserService
+from app.domain.user.sync import StudentSync
 from app.domain.verification.service import VerificationService
 from app.infrastructure.verification.email_otp import (
     EmailOtpProvider,
@@ -51,6 +52,11 @@ class Container:
     def communities(self) -> CommunityRepository:
         """Community management storage shared with the web API."""
         return CommunityRepository(self.mongo)
+
+    @cached_property
+    def student_sync(self) -> StudentSync:
+        """Platform refresh of stored students."""
+        return StudentSync(self.user_service, self.s21api_client, self.communities)
 
     @cached_property
     def terminal_logins(self) -> TerminalLogins:
