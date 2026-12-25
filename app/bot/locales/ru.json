@@ -95,6 +95,7 @@
   "account-migration-error": "⚠️ Что-то пошло не так. Попробуйте ещё раз.",
   "account-migration-success": "✅ Ваш аккаунт перенесён!\n\nПожалуйста, запустите бота из нового аккаунта Telegram.",
 
+  "manual-mention-usage": "⚠️ Укажите никнейм. Пример: /manual_mention daemonpr",
   "manual-mention-not-found": "❌ Пользователь {nickname} не найден!",
   "join-request-error": "⚠️ Произошла ошибка при принятии вашей заявки.\n\nОтправьте заявку ещё раз или напишите @megaplov.",
   "join-request-verify": "🔗 Чтобы вступить в «{chat_title}», сначала подтвердите свой статус студента School 21.\n\nНажмите кнопку ниже, чтобы начать проверку.",

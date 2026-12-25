@@ -80,6 +80,7 @@
   "account-migration-cancelled": "Köçiriş bekor qilindi.",
   "account-migration-error": "⚠️ Nimadir notöğri ketdi. Qayta urinib köring.",
   "account-migration-success": "✅ Akkauntingiz muvaffaqiyatli köçirildi!\n\nIltimos, botni yangi Telegram akkauntingizdan işga tuşiring.",
+  "manual-mention-usage": "⚠️ Nikneymni kiriting. Misol: /manual_mention daemonpr",
   "manual-mention-not-found": "❌ {nickname} foydalanuvçisi topilmadi!",
   "join-request-error": "⚠️ Sörovingizni qabul qilişda xatolik yuz berdi.\n\nYangi sörov yuboring yoki @megaplov bilan boğlaning.",
   "join-request-verify": "🔗 «{chat_title}» ga qöşiliş uçun avval School 21 talaba ekanligingizni tasdiqlaşingiz kerak.\n\nTasdiqlaşni boşlaş uçun quyidagi tugmani bosing.",

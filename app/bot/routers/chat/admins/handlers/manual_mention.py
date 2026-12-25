@@ -19,7 +19,11 @@ async def manual_mention(
     i18n: I18nContext,
 ) -> None:
     """Sending 'id message' in chat."""
-    nickname: str = command.args
+    if not command.args:
+        await message.reply(i18n.get("manual-mention-usage"))
+        return
+
+    nickname = command.args.strip().lower()
 
     user = await container.user_service.get_by_nickname(nickname)
 

@@ -17,6 +17,12 @@ async def set_id_topic(message: Message, container: Container) -> None:
         await message.reply(text)
         return
 
+    if not chat:
+        text = "Chat isn't created!"
+
+        await message.reply(text)
+        return
+
     topic_id = message.message_thread_id
 
     # Updating topic id
