@@ -25,15 +25,17 @@ async def _seen(
     ):
         return i18n.get("peer-seen-already")
     sender = await container.user_service.get_by_id(sender_id)
-    if sender and sender.telegram_id:
-        their = container.i18n_core.get_context(sender.language or "en")
-        try:
-            await bot.send_message(
-                sender.telegram_id, their.get("peer-seen", nickname=me.nickname)
-            )
-        except TelegramAPIError:
-            await container.notification_service.unmark(action_id, "seen_at")
-            return i18n.get("peer-seen-retry")
+    if not sender or not sender.telegram_id:
+        await container.notification_service.unmark(action_id, "seen_at")
+        return i18n.get("peer-seen-undelivered")
+    their = container.i18n_core.get_context(sender.language or "en")
+    try:
+        await bot.send_message(
+            sender.telegram_id, their.get("peer-seen", nickname=me.nickname)
+        )
+    except TelegramAPIError:
+        await container.notification_service.unmark(action_id, "seen_at")
+        return i18n.get("peer-seen-retry")
     return i18n.get("peer-seen-ok")
 
 

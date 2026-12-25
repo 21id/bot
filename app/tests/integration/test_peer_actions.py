@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, UTC
 from unittest.mock import AsyncMock, MagicMock
 
@@ -359,3 +360,69 @@ async def test_seen_is_not_confirmed_when_it_could_not_be_sent(
     assert await _press(container, bot, i18n, target, "seen", "s1") == i18n.get(
         "peer-seen-ok"
     )
+
+
+async def test_immediate_send_honors_the_flood_pause(
+    container, students, migrated_mongo
+):
+    sender, target, second, _ = students
+    bot = AsyncMock()
+    bot.send_message.side_effect = _flood()
+    await ask(container, bot, "notify", sender, target, action_id="p1")
+
+    outcome, seconds = await ask(
+        container, bot, "notify", sender, second, action_id="p2"
+    )
+
+    assert outcome == "queued" and seconds > 80
+    bot.send_message.assert_awaited_once()
+    action = await migrated_mongo.db["peer_actions"].find_one({"_id": "p2"})
+    assert action["status"] == "pending"
+
+
+async def test_concurrent_sends_cannot_overspend_the_daily_limit(
+    container, students, migrated_mongo
+):
+    sender, *targets = students
+    await migrated_mongo.db["peer_actions"].insert_many(
+        [
+            {
+                "_id": f"web-{index}",
+                "from_user_id": ObjectId(sender.id),
+                "status": "done",
+                "created_at": datetime.now(UTC),
+            }
+            for index in range(19)
+        ]
+    )
+    bot = AsyncMock()
+
+    results = await asyncio.gather(
+        *(ask(container, bot, "notify", sender, target) for target in targets)
+    )
+
+    assert sorted(result[0] for result in results) == [
+        "daily_limit",
+        "daily_limit",
+        "delivered",
+    ]
+    assert await migrated_mongo.db["peer_actions"].count_documents({}) == 20
+
+
+async def test_seen_without_a_linked_telegram_is_not_confirmed(
+    container, students, migrated_mongo, i18n
+):
+    sender, target, *_ = students
+    bot = AsyncMock()
+    await ask(container, bot, "notify", sender, target, action_id="n1")
+    await migrated_mongo.db["user"].update_one(
+        {"_id": ObjectId(sender.id)}, {"$set": {"telegram_id": None}}
+    )
+    bot.send_message.reset_mock()
+
+    assert await _press(container, bot, i18n, target, "seen", "n1") == i18n.get(
+        "peer-seen-undelivered"
+    )
+    bot.send_message.assert_not_awaited()
+    action = await migrated_mongo.db["peer_actions"].find_one({"_id": "n1"})
+    assert action["seen_at"] is None

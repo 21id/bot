@@ -144,9 +144,9 @@ class NotificationService:
         user = await self.repo.by_username(username)
         return str(user["_id"]) if user else None
 
-    async def over_daily_limit(self, sender_id: str) -> bool:
-        """Count bot and web actions of the last day together."""
-        return await self.repo.actions_since(sender_id, DAY) >= DAILY_ACTIONS
+    async def over_daily_limit(self, sender_id: str, reserved: int) -> bool:
+        """Count bot and web actions of the last day plus reserved slots."""
+        return await self.repo.actions_since(sender_id, DAY) + reserved > DAILY_ACTIONS
 
     async def requeue(self, action_id: str) -> None:
         """Return an action to the queue."""

@@ -32,6 +32,7 @@ RESULT_KEYS = {
 }
 # One queued send per second; a flood wait holds the key for its full length
 PACE_KEY = "rl:peer-delivery:global"
+FLOOD = "flood"
 
 
 async def _refusal(
@@ -103,6 +104,9 @@ async def _send(
         return refusal, 0
     assert sender and recipient and recipient.telegram_id
 
+    if await container.redis.get(PACE_KEY) == FLOOD:
+        return "queued", max(1, await container.redis.ttl(PACE_KEY))
+
     kind = action["kind"]
     rl_key = f"rl:{kind}:{sender.id}:{recipient.id}"
     if not await container.redis.set(rl_key, 1, nx=True, ex=300):
@@ -120,7 +124,7 @@ async def _send(
     except TelegramRetryAfter as e:
         await container.redis.delete(rl_key)
         delay = max(1, e.retry_after)
-        await container.redis.set(PACE_KEY, 1, ex=delay)
+        await container.redis.set(PACE_KEY, FLOOD, ex=delay)
         return "queued", delay
     except TelegramForbiddenError:
         await service.set_bot_blocked(recipient.telegram_id, True)
@@ -159,15 +163,25 @@ async def ask(
     action_id: str | None = None,
 ) -> tuple[str, int] | None:
     """Record and deliver an action from a bot button; None for a repeat."""
-    if await container.notification_service.over_daily_limit(str(sender.id)):
-        return "daily_limit", 0
-    action = await container.notification_service.create(
-        action_id or str(uuid.uuid4()),
-        kind,
-        str(sender.id),
-        str(recipient.id),
-        community_id,
-    )
+    # Reserve before counting, so concurrent presses cannot share the last slot.
+    # The row itself is counted once inserted, together with the web's rows.
+    quota_key = f"rl:peer-quota:{sender.id}"
+    async with container.redis.pipeline() as pipe:
+        reserved, _ = await pipe.incr(quota_key).expire(quota_key, 60).execute()
+    try:
+        if await container.notification_service.over_daily_limit(
+            str(sender.id), reserved
+        ):
+            return "daily_limit", 0
+        action = await container.notification_service.create(
+            action_id or str(uuid.uuid4()),
+            kind,
+            str(sender.id),
+            str(recipient.id),
+            community_id,
+        )
+    finally:
+        await container.redis.decr(quota_key)
     if action is None:
         return None
     return await deliver(container, bot, action)
