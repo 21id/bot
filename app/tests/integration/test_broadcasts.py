@@ -38,6 +38,7 @@ async def _broadcast(container: Container, _id: str = "b", **fields) -> None:
             "button": None,
             "audience": {},
             "status": "sending",
+            "sending": True,
             "is_default": False,
             "counts": {"total": 0, "delivered": 0, "failed": 0, "blocked": 0},
             **fields,
@@ -91,6 +92,7 @@ async def test_two_workers_deliver_each_student_once(container: Container) -> No
     assert sorted(chat for chat, _ in _sent(bot)) == [1, 2, 3, 4, 5]
     stored = await _get(container)
     assert stored["status"] == "sent"
+    assert "sending" not in stored
     assert stored["counts"] == {"total": 5, "delivered": 5, "failed": 0, "blocked": 0}
 
 

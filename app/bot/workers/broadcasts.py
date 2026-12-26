@@ -222,7 +222,9 @@ async def _finish_broadcasts(container: Container) -> None:
                         "failed": counted.get("failed", 0),
                         "blocked": counted.get("blocked", 0),
                     },
-                }
+                },
+                # The web allows one document with this marker at a time
+                "$unset": {"sending": ""},
             },
         )
 
