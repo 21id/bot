@@ -1,7 +1,11 @@
 import sentry_sdk
 
 from app.bootstrap import Container
-from app.bot.routers.chat.community.join_links import allows_link
+from app.bot.routers.chat.community.join_links import (
+    allows_link,
+    claim_use,
+    mark_passed,
+)
 from app.domain.user.user import User
 from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
@@ -185,12 +189,12 @@ async def approve_pending_join(
     pending = await container.mongo.db["web_community_join_requests"].find_one(
         {"chat_id": chat_id, "telegram_id": user_tg_id}
     )
+    invite_link = pending.get("invite_link") if pending else None
     if (
         not chat
         or not chat.is_configured
-        or not await allows_link(
-            container, chat, user, pending.get("invite_link") if pending else None
-        )
+        or not await allows_link(container, chat, user, invite_link)
+        or not await claim_use(container, chat, invite_link, user)
     ):
         try:
             await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
@@ -199,6 +203,8 @@ async def approve_pending_join(
         await message.answer(i18n.get("verification-join-error"))
         return False
 
+    # The e-mail code just proved a person, so no captcha on top
+    await mark_passed(container, chat_id, user_tg_id)
     try:
         return await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
     except TelegramAPIError as e:

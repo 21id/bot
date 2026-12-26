@@ -6,13 +6,16 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.routers.chat.community.identity import render_id_post
-from app.bot.routers.chat.community.join_links import poll_links
+from app.bot.routers.chat.community import captcha
+from app.bot.routers.chat.community.join_links import poll_links, revoke_links
+from app.bot.routers.chat.community.warnings import add_warning
 from app.bot.routers.chat.community.router import (
     moderation_permission,
     sync_telegram_managers,
 )
 from app.bot.workers import broadcasts, search_notice, student_sync
 from app.domain.chat.chat import Chat
+from app.domain.user.user import User
 
 from bson import ObjectId
 
@@ -50,6 +53,8 @@ async def run(container: Container, bot: Bot) -> None:
         _poll(container, bot, "community_id_refresh", _refresh),
         _poll(container, bot, "student_cancellations", _cancel),
         poll_links(container, bot),
+        revoke_links(container, bot),
+        captcha.sweep(container, bot),
         _sync_history(container),
         _sync_managers(container, bot),
         student_sync.run(container),
@@ -169,24 +174,49 @@ async def _moderate(
         raise JobRejected("target_protected")
 
     if action == "warn":
-        if member.status not in (ChatMemberStatus.MEMBER, ChatMemberStatus.RESTRICTED):
-            raise JobRejected("target_unavailable")
-        if not await container.redis.set(
-            f"rl:community-warn:{chat.chat_id}:{user.telegram_id}", 1, nx=True, ex=60
-        ):
-            raise JobRejected("rate_limited")
-        i18n = container.i18n_core.get_context(user.language or "en")
-        await bot.send_message(
-            user.telegram_id,
-            i18n.get(
-                "community-warn",
-                title=chat.title or "-",
-                reason=job.get("reason") or "—",
-            ),
-        )
+        await _warn(container, bot, chat, member.status, user, job)
     else:
         await _apply_moderation(bot, chat.chat_id, user.telegram_id, action, job)
     return {}
+
+
+async def _warn(
+    container: Container,
+    bot: Bot,
+    chat: Chat,
+    status: str,
+    user: User,
+    job: dict[str, Any],
+) -> None:
+    """Tell the student, then count the warning against the chat's limit."""
+    if status not in (ChatMemberStatus.MEMBER, ChatMemberStatus.RESTRICTED):
+        raise JobRejected("target_unavailable")
+    if user.telegram_id is None:
+        raise JobRejected("target_unavailable")
+    if not await container.redis.set(
+        f"rl:community-warn:{chat.chat_id}:{user.telegram_id}", 1, nx=True, ex=60
+    ):
+        raise JobRejected("rate_limited")
+    i18n = container.i18n_core.get_context(user.language or "en")
+    await bot.send_message(
+        user.telegram_id,
+        i18n.get(
+            "community-warn",
+            title=chat.title or "-",
+            reason=job.get("reason") or "—",
+        ),
+    )
+    _, _, applied = await add_warning(
+        container,
+        bot,
+        chat,
+        user.telegram_id,
+        str(job.get("actor_id")),
+        None,
+        job.get("reason") or "",
+    )
+    if not applied:
+        raise JobRejected("telegram_rejected")
 
 
 async def _apply_moderation(

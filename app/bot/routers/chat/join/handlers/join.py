@@ -3,6 +3,7 @@ from datetime import datetime
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.routers.chat.community import captcha
 from app.bot.routers.chat.community.identity import render_id_post
 from app.bot.routers.chat.community.router import sync_telegram_managers
 from app.bot.routers.chat.join.router import router
@@ -42,12 +43,34 @@ async def register_chat(
 async def handle_join(event: ChatMemberUpdated, container: Container, bot: Bot) -> None:
     """Record a student joining or apply the configured policy to a new bot."""
     member = event.new_chat_member.user
+    await _captcha_newcomer(container, bot, event)
     await _record_member(container, bot, event.chat.id, member, event.date, joined=True)
     if event.new_chat_member.status in (
         ChatMemberStatus.CREATOR,
         ChatMemberStatus.ADMINISTRATOR,
     ):
         await sync_telegram_managers(container, bot, event.chat.id)
+
+
+async def _captcha_newcomer(
+    container: Container, bot: Bot, event: ChatMemberUpdated
+) -> None:
+    """Challenge who joined by themselves or whom the bot had to let in unasked."""
+    member = event.new_chat_member.user
+    # RESTRICTED members carry an earlier mute that solving must not lift
+    if (
+        member.is_bot
+        or event.new_chat_member.status != ChatMemberStatus.MEMBER
+        or event.from_user.id not in (member.id, bot.id)
+    ):
+        return
+    chat = await container.chat_service.get_by_telegram_id(event.chat.id)
+    if not chat or not chat.is_configured or not chat.moderation.captcha:
+        return
+    user = await container.user_service.get_by_telegram_id(member.id)
+    language = (user and user.language) or member.language_code or "en"
+    i18n = container.i18n_core.get_context(language)
+    await captcha.challenge_member(container, bot, chat, member.id, i18n)
 
 
 @router.chat_member(ChatMemberUpdatedFilter(member_status_changed=LEAVE_TRANSITION))

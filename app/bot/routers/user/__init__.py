@@ -21,8 +21,10 @@ def register_sub_routers() -> Router:
         room_qr,
         feedback,
     )
+    from app.bot.routers.user.community_join.router import router as community_join
 
     routers = [
+        community_join,
         web_account.router,
         report.router,
         terminal_scan.router,

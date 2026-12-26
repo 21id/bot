@@ -1,7 +1,12 @@
 import sentry_sdk
 
 from app.bootstrap import Container
-from app.bot.routers.chat.community.join_links import allows_link, remember_request
+from app.bot.routers.chat.community import captcha
+from app.bot.routers.chat.community.join_links import (
+    allows_link,
+    claim_use,
+    remember_request,
+)
 from app.bot.routers.chat.join.welcome import welcome_dm
 from app.bot.routers.user.approve_join.router import router
 from app.bot.routers.user.approve_join.keyboard import join_request as join_request_kb
@@ -63,7 +68,19 @@ async def join_request(  # noqa: C901
         return
 
     if user and user.is_verified:
-        if not await allows_link(container, chat, user, invite_link):
+        # A limited link is counted when the student is actually admitted
+        admitted = await allows_link(container, chat, user, invite_link)
+        if admitted and chat.moderation.captcha:
+            if await captcha.challenge_request(
+                container,
+                bot,
+                chat,
+                user_id,
+                chat_join_request.user_chat_id,
+                i18n,
+            ):
+                return
+        if not admitted or not await claim_use(container, chat, invite_link, user):
             try:
                 await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             except TelegramAPIError as e:

@@ -15,7 +15,10 @@ from aiogram.filters import CommandObject, CommandStart
 @router.message(
     CommandStart(
         deep_link=True,
-        magic=~F.args.startswith("mi_") & ~F.args.startswith("link_"),
+        magic=~F.args.startswith("mi_")
+        & ~F.args.startswith("link_")
+        & ~F.args.startswith("j_")
+        & ~F.args.startswith("cap_"),
     )
 )
 async def join_invite(

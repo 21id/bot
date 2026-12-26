@@ -1,4 +1,4 @@
-from typing import Optional, Annotated
+from typing import Annotated, Literal, Optional
 
 from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
@@ -12,6 +12,10 @@ class ModerationSettings(BaseModel_):
     anti_spam: bool = False
     anti_bots: bool = False
     delete_service_messages: bool = False
+    captcha: bool = False
+    captcha_timeout: int = Field(default=120, ge=30, le=600)
+    warn_limit: int = Field(default=3, ge=1, le=20)
+    warn_action: Literal["mute", "kick", "ban"] = "mute"
 
 
 class Chat(BaseModel_):

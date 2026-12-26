@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Join check: a private question with buttons, per chat (`/captcha on|off`).
+- `/warn`, `/unwarn`, `/warns`, `/resetwarns`, with `/warnlimit` and `/warnaction`.
+- `/newlink`, `/links`, `/revokelink`: filtered private links whose Telegram invite only the bot shows.
 - Messages written on the web reach campuses and waves in each student's language with an optional button; cancel, Telegram limits, restarts and blocked bots are respected, and sign-in notices go first.
 - Default messages for new students, in order, after registration (at most five), and a test copy to the administrator.
 - A notice to the student when an administrator changes identity data or removes sign-in methods.
