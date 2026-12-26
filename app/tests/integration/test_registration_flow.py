@@ -1,4 +1,3 @@
-from datetime import datetime, UTC
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bot.routers.chat.admins.handlers.manual_mention import manual_mention
@@ -139,7 +138,6 @@ async def invited_and_verified(user_service, campus):
             campus=campus,
             is_verified=True,
             telegram_id=555,
-            search_enabled_at=datetime.now(UTC),
         )
     )
 
@@ -182,6 +180,7 @@ async def test_invited_hidden_from_search(container, i18n, bot, invited_and_veri
         bot=bot,
         i18n=i18n,
         db_user=viewer,
+        state=AsyncMock(),
     )
     msg.reply.assert_awaited_once_with(i18n.get("search-not-found"))
 
@@ -194,6 +193,7 @@ async def test_invited_hidden_from_search(container, i18n, bot, invited_and_veri
         bot=bot,
         i18n=i18n,
         db_user=viewer,
+        state=AsyncMock(),
     )
     assert "tg://" not in msg.answer.await_args.kwargs["text"]
     keyboard = msg.answer.await_args.kwargs["reply_markup"].inline_keyboard

@@ -251,15 +251,3 @@ async def test_test_copy_goes_to_the_admin(container: Container) -> None:
     assert _sent(bot) == [(999, "b-en")]
     row = await container.mongo.db["broadcast_tests"].find_one({"_id": "t"})
     assert row["status"] == "done"
-
-
-async def test_hidden_student_is_not_searchable(container: Container) -> None:
-    now = datetime.now(UTC)
-    shown = await _student(container, 1, search_enabled_at=now)
-    hidden = await _student(container, 2, search_enabled_at=now, search_hidden=True)
-
-    listed = await container.notification_service.searchable_ids(
-        [str(shown), str(hidden)]
-    )
-
-    assert listed == {str(shown)}

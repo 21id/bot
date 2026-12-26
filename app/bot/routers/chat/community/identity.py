@@ -11,7 +11,12 @@ from aiogram.types import InlineKeyboardMarkup
 
 
 async def render_id_post(
-    container: Container, bot: Bot, user: User, i18n: I18nContext
+    container: Container,
+    bot: Bot,
+    user: User,
+    i18n: I18nContext,
+    *,
+    linkable: bool = True,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Build an ID card for a group.
 
@@ -19,7 +24,7 @@ async def render_id_post(
     """
     name = html.escape(user.nickname)
     telegram_id = None
-    if user.telegram_id:
+    if linkable and user.telegram_id:
         sharing = await container.notification_service.sharing(str(user.id))
         if sharing["telegram"]:
             telegram_id = user.telegram_id

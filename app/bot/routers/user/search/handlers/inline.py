@@ -105,26 +105,18 @@ async def inline_query(  # noqa: C901
             reply_markup=student_deeplink_kb.get(i18n, user.nickname, bot_username),
         )
 
-    matches = [
+    users = [
         user
         async for user in container.user_service.search_by_nickname(
             partial_nickname, limit=20
         )
         if user.is_verified
     ]
-    listed = await container.notification_service.searchable_ids(
-        [str(user.id) for user in matches]
-    )
-    users = [user for user in matches if str(user.id) in listed]
     results = list(await asyncio.gather(*(build_result(user) for user in users)))
 
     if len(results) == 0:
-        # A registered student who is not listed yet must not look unregistered
-        exact = await container.user_service.get_by_nickname(partial_nickname)
-        student = (
-            None
-            if exact and exact.is_verified
-            else await container.s21api_client.get_student_by_nickname(partial_nickname)
+        student = await container.s21api_client.get_student_by_nickname(
+            partial_nickname
         )
 
         if not isinstance(student, ParticipantV1DTO):
@@ -156,11 +148,9 @@ async def inline_query(  # noqa: C901
             )
 
             try:
-                workplace = (
-                    await (
-                        container.s21api_client.get_student_workplace_by_nickname(
-                            student.login
-                        )
+                workplace = await (
+                    container.s21api_client.get_student_workplace_by_nickname(
+                        student.login
                     )
                 )
             except Exception as e:

@@ -45,7 +45,7 @@ GROUP_ADMIN = (
     "links",
     "revokelink",
 )
-ADMIN = (*PRIVATE, "admin", "notification_pause", "search_notice")
+ADMIN = (*PRIVATE, "admin", "notification_pause")
 # Telegram language code -> bot locale; None is the default for everyone else
 LANGUAGES = ((None, "en"), ("ru", "ru"), ("uz", "uz_new"), ("tg", "tg"))
 

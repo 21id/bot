@@ -70,7 +70,6 @@ class UserService:
         """Record web email verification while preserving any verified user."""
         record = VerificationRecord(method=VerificationMethod.EMAIL_OTP)
         user.is_verified = True
-        user.search_enabled_at = record.verified_at
         user.verified_at = record.verified_at
         user.telegram_id = None
         user.verifications = [record]
@@ -92,7 +91,6 @@ class UserService:
                         "parallel": user.parallel,
                         "is_verified": True,
                         "verified_at": record.verified_at,
-                        "search_enabled_at": record.verified_at,
                         "school_synced_at": user.school_synced_at,
                     },
                     "$unset": {
@@ -161,12 +159,7 @@ class UserService:
             user_data.pop("notification_send_paused_until", None)
             user_data.pop("notification_receive_paused_until", None)
             # Owned by their own targeted updates; a stale model must not win
-            for field in (
-                "school_synced_at",
-                "bot_blocked_at",
-                "search_notice_sent_at",
-                "search_enabled_at",
-            ):
+            for field in ("school_synced_at", "bot_blocked_at"):
                 user_data.pop(field, None)
 
         try:
@@ -185,11 +178,6 @@ class UserService:
             record: Completed verification, appended to user's verifications.
         """
         conditions: dict[str, object] = {}
-        searchable: dict[str, datetime] = {}
-        if not user.is_verified:
-            # New registrations are searchable at once; existing students wait
-            # for their notice
-            searchable["search_enabled_at"] = record.verified_at
         unset = {"invite_otp": "", "migration_attempts": ""}
         if (
             user.telegram_id != record.telegram_id
@@ -213,7 +201,6 @@ class UserService:
                         "is_verified": True,
                         "verified_at": record.verified_at,
                         "telegram_id": record.telegram_id,
-                        **searchable,
                     },
                     "$push": {"verifications": record.model_dump()},
                 },
