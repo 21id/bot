@@ -36,7 +36,9 @@ async def start_migration(
     await callback.answer()
 
 
-@router.message(F.users_shared, StateFilter(MigrationStates.selecting_user))
+@router.message(
+    F.users_shared.request_id == 1, StateFilter(MigrationStates.selecting_user)
+)
 async def user_selected(
     message: Message, state: FSMContext, container: Container, i18n: I18nContext
 ) -> None:

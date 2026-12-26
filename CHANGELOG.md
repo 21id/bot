@@ -9,15 +9,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Default messages for new students, in order, after registration (at most five), and a test copy to the administrator.
 - A notice to the student when an administrator changes identity data or removes sign-in methods.
 - Links to the web pages for messages and students in `/admin`.
-- Students an administrator hid from search no longer appear in the bot's search.
 - `/find` (with `/search` as an alias) by nickname or stored @username, with Open profile, Notify and Ask for contact; command menus per language and chat type.
+- Search finds every registered student, by nickname, Telegram ID, @username, reply or a chosen contact (`/find` alone in a private chat); sharing settings and blocks only hide contacts.
 - Notifications say who is looking and from which community, with buttons to confirm they were seen, share a contact, report mass notifications and block. Three distinct reporters in 24 hours pause the sender and alert the administrator.
 - Delivery of web-queued notifications, messages sent by apps in a student's name, and new sign-in notices; blocks, pauses and a blocked bot are respected.
 - Contact visibility and app notice settings in the bot, shared with the web app.
 - Registration ends with a button for photo, contacts and card.
 - Student platform data (campus, wave, track) is refreshed on join and by admin request from the web.
 - Sign-in pushes show the app, permissions, IP and place, with allow or decline in Telegram.
-- `/search_notice start|stop|status`: admin-started, resumable notice about student search.
 - Mass forward in `/admin` (bot administrator only): send or forward a message, review the recipient count, confirm with a one-time button, and get a delivery report (delivered, unreachable, failed, rate-limit pauses). One run at a time.
 - Telegram owner attachment for community management, student membership history, and Telegram-derived community managers.
 - Queued moderation and announcements with former-member consent, and ID card refresh after Telegram migration.

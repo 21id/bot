@@ -33,7 +33,6 @@ class Contacts:
 class Visibility:
     """What one viewer may see of a student."""
 
-    searchable: bool
     telegram_linkable: bool
     contacts: Contacts
 
@@ -107,7 +106,6 @@ class NotificationService:
                     for item in (profile.get("contacts") or {}).get("other", [])
                 ]
         return Visibility(
-            searchable=await self.is_searchable(owner_id),
             telegram_linkable=own or (not blocked and _shared(profile, "telegram")),
             contacts=contacts,
         )
@@ -134,10 +132,6 @@ class NotificationService:
         """Check whether the student blocked the bot."""
         user = await self.repo.user(user_id)
         return bool(user and user.get("bot_blocked_at"))
-
-    async def is_searchable(self, user_id: str) -> bool:
-        """Check whether the student may appear in search."""
-        return bool(await self.repo.searchable_ids([user_id]))
 
     async def find_by_username(self, username: str) -> str | None:
         """Return the id stored with a username; check visibility before use."""
@@ -221,10 +215,6 @@ class NotificationService:
     async def set_bot_blocked(self, telegram_id: int, blocked: bool) -> None:
         """Remember whether the bot can message this student."""
         await self.repo.set_bot_blocked(telegram_id, blocked)
-
-    async def searchable_ids(self, user_ids: list[str]) -> set[str]:
-        """Return which students may appear in search."""
-        return await self.repo.searchable_ids(user_ids)
 
     async def tribe(self, user_id: str, campus: str) -> str | None:
         """Return the student's tribe name."""

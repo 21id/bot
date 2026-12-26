@@ -30,12 +30,7 @@ async def open_student(
         return
     nickname = (command.args or "").removeprefix("student_").lower()
     student = await users.get_by_nickname(nickname)
-    visibility = (
-        await container.notification_service.visibility(str(viewer.id), student)
-        if student
-        else None
-    )
-    if not student or not visibility or not visibility.searchable:
+    if not student or not student.is_verified:
         await message.answer(i18n.get("search-not-found"))
         return
     text, keyboard = await student_card(

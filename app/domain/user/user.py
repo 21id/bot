@@ -57,10 +57,6 @@ class User(BaseModel_):
     # Set when the student blocks the bot, cleared when they unblock it
     bot_blocked_at: Annotated[datetime | None, OmitIfNone()] = None
 
-    # Student search: listed once search_enabled_at has passed
-    search_notice_sent_at: Annotated[datetime | None, OmitIfNone()] = None
-    search_enabled_at: Annotated[datetime | None, OmitIfNone()] = None
-
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     verified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 

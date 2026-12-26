@@ -9,7 +9,7 @@ from app.bot.routers.user.report.handlers.replies import peer_reply
 from app.bot.routers.user.search.callback import SendNotification
 from app.bot.routers.user.search.delivery import ask, deliver_pending
 from app.bot.routers.user.search.handlers.notify import notify_user
-from app.bot.routers.user.search.handlers.search_command import search
+from app.bot.routers.user.search.handlers.search_command import contact_chosen, search
 from app.domain.user.user import User
 
 from aiogram.exceptions import TelegramRetryAfter
@@ -30,7 +30,6 @@ async def students(user_service, migrated_mongo, campus):
                 is_verified=True,
                 telegram_id=100 + index,
                 telegram_username=f"{nickname}_tg",
-                search_enabled_at=datetime.now(UTC),
             )
         )
         people.append(await user_service.get_by_nickname(nickname))
@@ -224,8 +223,94 @@ async def _find(container, i18n, viewer: User, args: str, chat: str) -> MagicMoc
     message.reply_to_message = None
     bot = AsyncMock()
     bot.me.return_value = MagicMock(username="bot")
-    await search(message, CommandObject(args=args), container, bot, i18n, viewer)
+    state = AsyncMock()
+    await search(message, CommandObject(args=args), container, bot, i18n, viewer, state)
     return message
+
+
+@pytest.mark.parametrize("args", ["101", "target_tg", "@Target_TG", "target"])
+async def test_search_finds_a_student_without_any_opt_in(
+    container, students, i18n, args
+):
+    message = await _find(container, i18n, students[0], args, "supergroup")
+
+    assert "target" in message.answer.await_args.kwargs["text"]
+
+
+async def test_reply_search_finds_a_student(container, students, i18n):
+    sender, target, *_ = students
+    message = AsyncMock()
+    message.chat = MagicMock(type="supergroup")
+    message.reply_to_message.from_user.id = target.telegram_id
+    bot = AsyncMock()
+    bot.me.return_value = MagicMock(username="bot")
+
+    await search(
+        message, CommandObject(args=None), container, bot, i18n, sender, AsyncMock()
+    )
+
+    assert "target" in message.answer.await_args.kwargs["text"]
+
+
+@pytest.mark.parametrize("chat", ["private", "supergroup"])
+async def test_bare_search_offers_the_contact_picker_only_in_private(
+    container, students, i18n, chat
+):
+    message = AsyncMock()
+    message.chat = MagicMock(type=chat)
+    message.reply_to_message = None
+    message.answer.return_value = MagicMock(message_id=7)
+    state = AsyncMock()
+
+    await search(
+        message,
+        CommandObject(args=None),
+        container,
+        AsyncMock(),
+        i18n,
+        students[0],
+        state,
+    )
+
+    if chat == "private":
+        button = message.answer.await_args.kwargs["reply_markup"].keyboard[0][0]
+        assert button.request_users.max_quantity == 1
+        state.update_data.assert_awaited_once_with(search_prompt_id=7)
+    else:
+        message.answer.assert_not_awaited()
+        message.reply.assert_awaited_once_with(i18n.get("search-usage"))
+
+
+@pytest.mark.parametrize(
+    ("chosen", "hidden", "found"),
+    [(101, False, True), (101, True, True), (999, False, False)],
+)
+async def test_chosen_contact_shows_the_card_of_a_registered_student(
+    container, students, i18n, chosen, hidden, found
+):
+    sender, target, *_ = students
+    if hidden:
+        await container.notification_service.set_sharing(target.id, "telegram", False)
+    message = AsyncMock()
+    message.users_shared.users = [MagicMock(user_id=chosen)]
+    bot = AsyncMock()
+    bot.me.return_value = MagicMock(username="bot")
+    bot.get_chat.return_value = MagicMock(has_private_forwards=False)
+    state = AsyncMock()
+    state.get_value.return_value = 7
+
+    await contact_chosen(message, container, bot, i18n, sender, state)
+
+    bot.delete_message.assert_awaited_once_with(message.chat.id, 7)
+    first = message.answer.await_args_list[0]
+    assert first.kwargs["reply_markup"].remove_keyboard
+    if found:
+        card = message.answer.await_args_list[1].kwargs
+        assert "target" in card["text"]
+        assert ("tg://" in card["text"]) is not hidden
+    else:
+        assert message.answer.await_count == 1
+        assert first.args[0] == i18n.get("search-contact-not-found")
 
 
 def _flood() -> TelegramRetryAfter:
@@ -254,34 +339,16 @@ async def test_a_block_in_either_direction_hides_contacts(
 
 
 @pytest.mark.parametrize("args", ["101", "@target_tg"])
-async def test_hidden_telegram_does_not_resolve(container, students, i18n, args):
+async def test_hidden_telegram_is_found_without_the_username(
+    container, students, i18n, args
+):
     sender, target, *_ = students
     await container.notification_service.set_sharing(target.id, "telegram", False)
 
     message = await _find(container, i18n, sender, args, "private")
 
-    message.reply.assert_awaited_once_with(i18n.get("search-not-found"))
-
-
-async def test_old_button_hides_the_card_of_an_unlisted_student(
-    container, students, migrated_mongo, i18n
-):
-    sender, target, *_ = students
-    await migrated_mongo.db["user"].update_one(
-        {"_id": ObjectId(target.id)}, {"$unset": {"search_enabled_at": ""}}
-    )
-    bot = AsyncMock()
-
-    await notify_user(
-        _callback(sender.telegram_id),
-        SendNotification(nickname="target"),
-        container,
-        bot,
-        i18n,
-    )
-
-    bot.send_message.assert_awaited_once()
-    assert bot.send_message.await_args.args[0] == target.telegram_id
+    text = message.answer.await_args.kwargs["text"]
+    assert "target" in text and "target_tg" not in text
 
 
 async def test_flood_wait_requeues_and_pauses_the_queue(

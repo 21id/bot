@@ -212,20 +212,6 @@ class NotificationRepository:
         )
         return document
 
-    async def searchable_ids(self, user_ids: list[str]) -> set[str]:
-        """Return which of these students may appear in search."""
-        cursor = self.users.find(
-            {
-                "_id": {"$in": [ObjectId(user_id) for user_id in user_ids]},
-                "is_verified": True,
-                "search_enabled_at": {"$lte": datetime.now(UTC)},
-                # An administrator may hide a student from search
-                "search_hidden": {"$ne": True},
-            },
-            {"_id": 1},
-        )
-        return {str(document["_id"]) async for document in cursor}
-
     async def by_username(self, username: str) -> Document | None:
         """Find an account by its stored Telegram username, ignoring case."""
         document: Document | None = await self.users.find_one(

@@ -8,7 +8,6 @@ from app.bootstrap import Container
 from app.bot.workers import student_sync
 from app.domain.campus.campus import Campus
 from app.domain.user.user import User
-from app.domain.verification.method import VerificationMethod
 from app.tests.integration.test_registration_flow import STUDENT
 
 from bson import ObjectId
@@ -123,23 +122,3 @@ async def test_stuck_job_is_recovered_with_a_safe_error(
     job = await container.mongo.db["student_sync_jobs"].find_one({"_id": job_id})
     assert job and job["status"] == "failed"
     assert job["error_code"] == "platform_unavailable"
-
-
-async def test_only_new_registrations_are_searchable_at_once(
-    container: Container, campus: Campus
-) -> None:
-    users = container.user_service
-    new = User(login="newbie", campus=campus, is_verified=True, telegram_id=1)
-    await container.verification_service.complete(new, VerificationMethod.EMAIL_OTP, 1)
-    await _student(container, campus)
-    await container.mongo.users().update_one(
-        {"nickname": STUDENT.login}, {"$set": {"telegram_id": 2}}
-    )
-    old = await users.get_by_nickname(STUDENT.login)
-    assert old
-    await container.verification_service.complete(old, VerificationMethod.EMAIL_OTP, 2)
-
-    stored_new = await users.get_by_nickname("newbie")
-    stored_old = await users.get_by_nickname(STUDENT.login)
-    assert stored_new and stored_new.search_enabled_at
-    assert stored_old and stored_old.search_enabled_at is None

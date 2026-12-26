@@ -105,11 +105,7 @@ async def notify_user(
 
     if recipient.id == sender.id:
         return
-    visibility = await container.notification_service.visibility(
-        str(sender.id), recipient
-    )
-    # Old buttons predate the search delay, so they prove no permission
-    if not visibility.searchable:
+    if not recipient.is_verified:
         return
     text, keyboard = await student_card(
         container, bot, recipient, i18n, viewer_id=str(sender.id), private=True
