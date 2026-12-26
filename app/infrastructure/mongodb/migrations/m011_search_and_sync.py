@@ -4,13 +4,10 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 
 async def migrate(db: AsyncIOMotorDatabase[dict[str, Any]]) -> None:
-    """Add the expelled filter default and index search, sync and peer data.
+    """Index search, sync and peer data.
 
     New user fields need no backfill: a missing value means "not yet".
     """
-    await db["chat"].update_many(
-        {"block_expelled": {"$exists": False}}, {"$set": {"block_expelled": False}}
-    )
     await db["user"].create_index([("is_verified", 1), ("search_enabled_at", 1)])
     await db["student_sync_jobs"].create_index(
         "user_id",

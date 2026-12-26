@@ -247,7 +247,6 @@
   "chat-admin-description-set": "✅ Description set:\n\n{text}",
   "chat-admin-join-link-usage": "⚠️ Add a link: /set_join_link https://t.me/SOMELINK",
   "chat-admin-join-link-set": "✅ Join link set to {link}",
-  "join-expelled-denied": "❌ Your request to join {chat_title} was declined: this chat doesn't accept expelled students. Status looks wrong? Send /help.",
   "search-notice": "👋 21ID now has a student directory. In 7 days signed-in students can find you: nickname, campus, wave, track, tribe, photo and Telegram username. Your real name and phone stay hidden. To hide your username, open contacts at https://app.21id.uz",
   "search-notice-usage": "Usage: /search_notice start|stop|status",
   "search-notice-started": "📨 Notice campaign started.",
@@ -331,6 +330,5 @@
   "web-link-confirmed": "✅ This Telegram account is now linked to the 21ID profile {nickname}.\n\nNot you? Don't use that link again, and send /help so we can unlink it.",
   "peer-result-daily-limit": "⏳ Daily limit reached. Try again tomorrow.",
   "peer-result-queued": "⏳ Telegram is busy. We'll send it to {nickname} shortly.",
-  "peer-seen-retry": "⏳ We couldn't tell the sender. Please tap again later.",
-  "cmd-block-expelled": "Block expelled students"
+  "peer-seen-retry": "⏳ We couldn't tell the sender. Please tap again later."
 }

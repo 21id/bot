@@ -104,16 +104,6 @@ class ChatService:
             return True
         return False
 
-    async def set_block_expelled(self, chat_id: int, result: bool) -> bool:
-        """Setting if chat declines join requests of expelled students."""
-        res = await self.repo.update(
-            chat_id, update={"$set": {"block_expelled": result}}
-        )
-
-        if res.modified_count == 1:
-            return True
-        return False
-
     async def set_join_desc(self, chat_id: int, text: str | None = None) -> bool:
         """Setting description of a chat, which is sent on user join."""
         res = await self.repo.update(chat_id, update={"$set": {"desc_on_join": text}})

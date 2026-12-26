@@ -94,7 +94,6 @@ class UserService:
                         "is_verified": True,
                         "verified_at": record.verified_at,
                         "search_enabled_at": record.verified_at,
-                        "school_status": user.school_status,
                         "school_synced_at": user.school_synced_at,
                     },
                     "$unset": {
@@ -165,7 +164,6 @@ class UserService:
             user_data.pop("notification_receive_paused_until", None)
             # Owned by their own targeted updates; a stale model must not win
             for field in (
-                "school_status",
                 "school_synced_at",
                 "bot_blocked_at",
                 "search_notice_sent_at",

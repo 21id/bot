@@ -247,7 +247,6 @@
   "chat-admin-description-set": "✅ Тавсиф сабт шуд:\n\n{text}",
   "chat-admin-join-link-usage": "⚠️ Истинод илова кунед: /set_join_link https://t.me/SOMELINK",
   "chat-admin-join-link-set": "✅ Истиноди ҳамроҳшавӣ: {link}",
-  "join-expelled-denied": "❌ Дархости шумо ба {chat_title} рад шуд: ин чат донишҷӯёни хориҷшударо қабул намекунад. Ҳолат нодуруст? /help фиристед.",
   "search-notice": "👋 Дар 21ID феҳристи донишҷӯён пайдо шуд. Пас аз 7 рӯз донишҷӯёни воридшуда шуморо ёфта метавонанд: лақаб, кампус, мавҷ, самт, трайб, акс ва username-и Telegram. Ном ва телефон пинҳон мемонанд. Барои пинҳон кардани username тамосҳоро дар https://app.21id.uz кушоед",
   "search-notice-usage": "Истифода: /search_notice start|stop|status",
   "search-notice-started": "📨 Фиристодани огоҳӣ оғоз шуд.",
@@ -331,6 +330,5 @@
   "web-link-confirmed": "✅ Ин аккаунти Telegram ба профили 21ID пайваст шуд: {nickname}.\n\nИн шумо нестед? Он истинодро дигар накушоед ва /help фиристед, то ҷудо кунем.",
   "peer-result-daily-limit": "⏳ Лимити рӯзона тамом шуд. Пагоҳ кӯшиш кунед.",
   "peer-result-queued": "⏳ Telegram банд аст. Ба зудӣ ба {nickname} мефиристем.",
-  "peer-seen-retry": "⏳ Ба фиристанда хабар дода нашуд. Дертар боз пахш кунед.",
-  "cmd-block-expelled": "Манъи хориҷшудагон"
+  "peer-seen-retry": "⏳ Ба фиристанда хабар дода нашуд. Дертар боз пахш кунед."
 }

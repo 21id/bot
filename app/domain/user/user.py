@@ -6,7 +6,7 @@ from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
 from app.domain.verification.record import VerificationRecord
 
-from pydantic import AliasChoices, Field, ConfigDict
+from pydantic import Field, ConfigDict
 
 
 class User(BaseModel_):
@@ -52,9 +52,6 @@ class User(BaseModel_):
     language: Annotated[str | None, OmitIfNone()] = None
 
     # Platform snapshot, refreshed from School 21
-    school_status: Annotated[str | None, OmitIfNone()] = Field(
-        default=None, validation_alias=AliasChoices("school_status", "status")
-    )
     school_synced_at: Annotated[datetime | None, OmitIfNone()] = None
 
     # Set when the student blocks the bot, cleared when they unblock it

@@ -34,7 +34,6 @@ GROUP_ADMIN = (
     "set_join_link",
     "allow_core",
     "allow_intensive",
-    "block_expelled",
 )
 ADMIN = (*PRIVATE, "admin", "notification_pause", "search_notice")
 # Telegram language code -> bot locale; None is the default for everyone else

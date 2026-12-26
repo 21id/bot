@@ -10,8 +10,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Delivery of web-queued notifications, messages sent by apps in a student's name, and new sign-in notices; blocks, pauses and a blocked bot are respected.
 - Contact visibility and app notice settings in the bot, shared with the web app.
 - Registration ends with a button for photo, contacts and card.
-- Student platform data (campus, wave, track, status) is refreshed on join and by admin request from the web.
-- Per-chat expelled filter (`/block_expelled yes`), off by default; current members are never removed.
+- Student platform data (campus, wave, track) is refreshed on join and by admin request from the web.
 - Sign-in pushes show the app, permissions, IP and place, with allow or decline in Telegram.
 - `/search_notice start|stop|status`: admin-started, resumable notice about student search.
 - Mass forward in `/admin` (bot administrator only): send or forward a message, review the recipient count, confirm with a one-time button, and get a delivery report (delivered, unreachable, failed, rate-limit pauses). One run at a time.

@@ -29,7 +29,6 @@ def snapshot(user: User) -> dict[str, Any]:
         "campus": user.campus.short_name,
         "wave_name": user.wave_name,
         "parallel": user.parallel,
-        "school_status": user.school_status,
     }
 
 
@@ -67,7 +66,6 @@ class StudentSync:
                 "campus": Campus(**student.campus.model_dump()),
                 "wave_name": student.className or user.wave_name,
                 "parallel": student.parallelName or user.parallel,
-                "school_status": student.status.value,
                 "school_synced_at": datetime.now(UTC),
             }
         )
@@ -77,7 +75,6 @@ class StudentSync:
                 "campus": updated.campus.model_dump(),
                 "wave_name": updated.wave_name,
                 "parallel": updated.parallel,
-                "school_status": updated.school_status,
                 "school_synced_at": updated.school_synced_at,
             },
         )

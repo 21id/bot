@@ -42,16 +42,6 @@ async def join_request(  # noqa: C901
     if user and user.is_verified:
         # Rules below must see current platform data
         user = await container.student_sync.refresh(user)
-        if chat.blocks(user.school_status):
-            try:
-                await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
-                await bot.send_message(
-                    user_id,
-                    text=i18n.get("join-expelled-denied", chat_title=chat_title),
-                )
-            except TelegramAPIError as e:
-                sentry_sdk.capture_exception(e)
-            return
     invite_link = (
         chat_join_request.invite_link.invite_link
         if chat_join_request.invite_link

@@ -192,7 +192,6 @@ class VerificationService:
         if not user.id:
             # A new profile is built from live platform data and is searchable
             user.search_enabled_at = record.verified_at
-            if user.school_status:
-                user.school_synced_at = record.verified_at
+            user.school_synced_at = record.verified_at
             user.verifications.append(record)
             await self.user_service.upsert(user)

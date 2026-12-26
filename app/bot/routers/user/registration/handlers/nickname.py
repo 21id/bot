@@ -218,9 +218,8 @@ async def nickname(  # noqa: C901
                 )
                 # Managed rules require the persisted verified identity, checked
                 # again with the exact Telegram link after registration completes.
-                expelled = chat.blocks(student.status.value)
-                acceptance_requirements = not expelled and (
-                    bool(managed) or chat.allows(student.parallelName)
+                acceptance_requirements = bool(managed) or chat.allows(
+                    student.parallelName
                 )
 
             if not acceptance_requirements:
@@ -229,16 +228,13 @@ async def nickname(  # noqa: C901
                 except TelegramAPIError as e:
                     sentry_sdk.capture_exception(e)
 
-                if chat.blocks(student.status.value):
-                    text = i18n.get("join-expelled-denied", chat_title=chat_title)
-                else:
-                    text = i18n.get(
-                        "nickname-chat-denied",
-                        nickname=nickname_,
-                        chat_title=chat_title,
-                        intensive="✅" if chat.intensive_allowed else "❌",
-                        core="✅" if chat.core_allowed else "❌",
-                    )
+                text = i18n.get(
+                    "nickname-chat-denied",
+                    nickname=nickname_,
+                    chat_title=chat_title,
+                    intensive="✅" if chat.intensive_allowed else "❌",
+                    core="✅" if chat.core_allowed else "❌",
+                )
 
                 await state.update_data(
                     is_joining_chat=False, chat_id=None, chat_title=None

@@ -247,7 +247,6 @@
   "chat-admin-description-set": "✅ Tavsif saqlandi:\n\n{text}",
   "chat-admin-join-link-usage": "⚠️ Havola qöşing: /set_join_link https://t.me/SOMELINK",
   "chat-admin-join-link-set": "✅ Qöşiliş havolasi: {link}",
-  "join-expelled-denied": "❌ {chat_title} ga sörovingiz rad etildi: bu çat çetlatilgan talabalarni qabul qilmaydi. Holat notöğrimi? /help yuboring.",
   "search-notice": "👋 21ID da talabalar katalogi paydo böldi. 7 kundan keyin tizimga kirgan talabalar sizni topa oladi: nikneym, kampus, tölqin, yönaliş, trayb, rasm va Telegram username. Ismingiz va telefoningiz yaşirin. Username ni yaşiriş uçun https://app.21id.uz da kontaktlarni oçing",
   "search-notice-usage": "Foydalaniş: /search_notice start|stop|status",
   "search-notice-started": "📨 Xabar tarqatiş boşlandi.",
@@ -331,6 +330,5 @@
   "web-link-confirmed": "✅ Bu Telegram akkaunti 21ID profiliga ulandi: {nickname}.\n\nBu siz emasmi? Öşa havolani qayta oçmang va /help yuboring, biz uni uzamiz.",
   "peer-result-daily-limit": "⏳ Kunlik limit tugadi. Ertaga urinib köring.",
   "peer-result-queued": "⏳ Telegram band. Tez orada {nickname} ga yuboramiz.",
-  "peer-seen-retry": "⏳ Yuboruvçiga xabar berib bölmadi. Keyinroq yana bosing.",
-  "cmd-block-expelled": "Çetlatilganlarni kiritmaslik"
+  "peer-seen-retry": "⏳ Yuboruvçiga xabar berib bölmadi. Keyinroq yana bosing."
 }

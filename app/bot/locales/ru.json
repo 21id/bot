@@ -247,7 +247,6 @@
   "chat-admin-description-set": "✅ Описание сохранено:\n\n{text}",
   "chat-admin-join-link-usage": "⚠️ Укажите ссылку: /set_join_link https://t.me/SOMELINK",
   "chat-admin-join-link-set": "✅ Ссылка для вступления: {link}",
-  "join-expelled-denied": "❌ Заявка в {chat_title} отклонена: этот чат не принимает отчисленных. Статус неверный? Отправьте /help.",
   "search-notice": "👋 В 21ID появился каталог студентов. Через 7 дней вошедшие студенты смогут найти вас: никнейм, кампус, волна, трек, трайб, фото и username в Telegram. Имя и телефон скрыты. Чтобы скрыть username, откройте контакты на https://app.21id.uz",
   "search-notice-usage": "Использование: /search_notice start|stop|status",
   "search-notice-started": "📨 Рассылка уведомления запущена.",
@@ -331,6 +330,5 @@
   "web-link-confirmed": "✅ Этот аккаунт Telegram привязан к профилю 21ID {nickname}.\n\nЭто не вы? Не открывайте ту ссылку снова и отправьте /help, чтобы мы отвязали аккаунт.",
   "peer-result-daily-limit": "⏳ Дневной лимит исчерпан. Попробуйте завтра.",
   "peer-result-queued": "⏳ Telegram занят. Скоро отправим {nickname}.",
-  "peer-seen-retry": "⏳ Не удалось сообщить отправителю. Нажмите позже ещё раз.",
-  "cmd-block-expelled": "Не пускать отчисленных"
+  "peer-seen-retry": "⏳ Не удалось сообщить отправителю. Нажмите позже ещё раз."
 }

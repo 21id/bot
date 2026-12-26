@@ -56,7 +56,6 @@ async def test_stale_snapshot_is_stored_and_refreshes_the_card(
 
     stored = await container.user_service.get_by_nickname(STUDENT.login)
     assert stored and stored.wave_name == STUDENT.className
-    assert stored.school_status == "ACTIVE"
     assert await container.mongo.db["community_id_refresh"].find_one(
         {"_id": ObjectId(user.id)}
     )
@@ -104,7 +103,7 @@ async def test_two_workers_run_one_job_once(
     assert job and job["status"] == "done" and job["error_code"] is None
     assert job["before"]["wave_name"] == "old"
     assert job["after"]["wave_name"] == STUDENT.className
-    assert set(job["after"]) == {"campus", "wave_name", "parallel", "school_status"}
+    assert set(job["after"]) == {"campus", "wave_name", "parallel"}
 
 
 async def test_stuck_job_is_recovered_with_a_safe_error(
