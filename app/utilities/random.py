@@ -4,14 +4,7 @@ import string
 
 def generate_secure_otp(length: int = 6) -> str:
     """Generates a cryptographically secure numeric OTP."""
-    # Use only digits
-    allowed_characters = string.digits
-
-    # Generate a random OTP using secrets.choice for each digit
-    otp = "".join(secrets.choice(allowed_characters) for _ in range(length))
-
-    # Casting resulting value to int
-    return otp
+    return "".join(secrets.choice(string.digits) for _ in range(length))
 
 
 def generate_migration_otp(length: int = 8, min_uppercase: int = 3) -> str:

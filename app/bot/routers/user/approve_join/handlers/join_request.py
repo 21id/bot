@@ -63,7 +63,6 @@ async def join_request(  # noqa: C901
         return
 
     if user and user.is_verified:
-        # If user can't be accepted due to chat settings - deny his request
         if not await allows_link(container, chat, user, invite_link):
             try:
                 await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
@@ -81,11 +80,9 @@ async def join_request(  # noqa: C901
             await bot.send_message(user_id, text=text)
             return
 
-        # Trying to accept
         try:
             await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_id))
         except TelegramAPIError as e:
-            # Notify user on error
             sentry_sdk.capture_exception(e)
             await bot.send_message(user_id, text=i18n.get("join-request-error"))
             return

@@ -16,7 +16,6 @@ async def set_title(
     """Setting title to command argument."""
     title: str = command.args
 
-    # Setting title on join
     await container.chat_service.set_title(message.chat.id, title)
 
     text = i18n.get("chat-admin-title-set", title=title)

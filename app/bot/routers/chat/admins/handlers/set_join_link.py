@@ -16,7 +16,6 @@ async def set_join_link(
     """Setting join link in chat settings."""
     join_link: str = command.args
 
-    # Returning if no join link has been provided
     if not join_link:
         text = i18n.get("chat-admin-join-link-usage")
         await message.reply(text)

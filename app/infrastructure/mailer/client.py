@@ -22,14 +22,12 @@ class MailerClient:
         smtp_client: aiosmtplib.SMTP,
     ) -> None:
         """Initialization of mailer client."""
-        # Params validation
         if not all([smtp_host, login, password, sender]):
             raise Exception(
                 "smtp_host, login / password, sender email and template renderer"
                 "are required"
             )
 
-        # Assigning params
         self.smtp_host = smtp_host
         self.smtp_port = smtp_port
         self.login = login
@@ -40,7 +38,6 @@ class MailerClient:
         # Shared SMTP connection can't be used concurrently
         self._lock = asyncio.Lock()
 
-        # Checking if SMTP client is connected to server
         if not smtp_client.is_connected:
             raise Exception("Could not connect to SMTP server")
 
@@ -58,7 +55,6 @@ class MailerClient:
 
         Port 465 uses implicit TLS, any other port (e.g. Brevo's 587) - STARTTLS.
         """
-        # Creating SMTP connection and logging in
         smtp = aiosmtplib.SMTP(
             hostname=smtp_host,
             port=smtp_port,
@@ -151,7 +147,6 @@ class MailerClient:
             template_name=template_name, context=context
         )
 
-        # Sending a message if template has been rendered
         if rendered_template:
             rejected, _ = await self.send_mail_html(
                 to=to,

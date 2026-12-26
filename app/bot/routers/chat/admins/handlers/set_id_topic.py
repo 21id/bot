@@ -13,7 +13,6 @@ async def set_id_topic(
     """Setting 'id_topic_id' (id of topic for ID messages) in chat settings."""
     chat = await container.chat_service.get_by_telegram_id(message.chat.id)
 
-    # Checking if inside topic
     if not message.is_topic_message:
         text = i18n.get("chat-admin-not-topic")
 
@@ -22,7 +21,6 @@ async def set_id_topic(
 
     topic_id = message.message_thread_id
 
-    # Updating topic id
     await container.chat_service.update_topic_id(
         chat_id=chat.chat_id, topic_id=topic_id
     )

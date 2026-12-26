@@ -20,7 +20,6 @@ async def invite_student(  # noqa: C901
     i18n: I18nContext,
 ) -> None:
     """Send 21ID invitation email to School 21 student."""
-    # Only verified users can invite
     invitee_user = await container.user_service.get_by_telegram_id(
         callback.from_user.id
     )
@@ -95,7 +94,6 @@ async def invite_student(  # noqa: C901
         )
         return
 
-    # Trying to upsert user
     try:
         if user:
             # Re-invite after previous invite expired
@@ -114,7 +112,6 @@ async def invite_student(  # noqa: C901
         else:
             await container.user_service.upsert(user)
     except Exception as e:
-        # If user adding fails - change message
         sentry_sdk.capture_exception(e)
         await callback.answer(
             i18n.get("invite-failed", nickname=student.login), show_alert=True

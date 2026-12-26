@@ -14,7 +14,6 @@ class ChatRepository:
 
     def __init__(self, client: MongoClient | None) -> None:
         """Initialize Chat Repository."""
-        # Params check
         if client is None:
             raise ValueError("MongoDB client is required")
 

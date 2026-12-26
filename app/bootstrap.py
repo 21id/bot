@@ -92,7 +92,6 @@ async def bootstrap(
         socket_connect_timeout=2,
         decode_responses=True,
     )
-    # Checking Redis connection
     await redis.ping()
 
     mongo = MongoClient(uri=mongo_uri, db_name=mongo_dbname)

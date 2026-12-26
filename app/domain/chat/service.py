@@ -10,7 +10,6 @@ class ChatService:
 
     def __init__(self, repo: ChatRepository | None, user_service: UserService) -> None:
         """Initialize Chat Service."""
-        # Params check
         if repo is None:
             raise ValueError("Chat Repository is required")
 

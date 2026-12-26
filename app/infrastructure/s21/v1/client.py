@@ -29,7 +29,6 @@ class S21APIClient:
         session: Session | None = None,
     ) -> None:
         """Initialize S21 API class."""
-        # Parameters check
         if not all([base_url, auth_url]):
             raise ValueError("base_url and auth_url of API is required")
 
@@ -47,10 +46,8 @@ class S21APIClient:
                 "base_url and auth_url should be secure (use https protocol)"
             )
 
-        # Setting API params
         self.base_url = base_url.rstrip("/")
 
-        # Setting auth params
         self.auth_url = auth_url.rstrip("/")
         self.auth_realm = auth_realm
         self.credentials = credentials
@@ -89,26 +86,6 @@ class S21APIClient:
         )
         return client
 
-    @classmethod
-    async def from_session(
-        cls,
-        base_url: str,
-        auth_url: str,
-        auth_realm: str,
-        session: Session | None = None,
-    ) -> "S21APIClient":
-        """Initializing S21 API via provided session."""
-        if not session:
-            raise ValueError("Session info is required, when using from_session")
-
-        return cls(
-            base_url=base_url,
-            auth_url=auth_url,
-            auth_realm=auth_realm,
-            credentials=None,
-            session=session,
-        )
-
     def _get_http(self) -> ClientSession:
         """Return shared aiohttp session, creating it if needed."""
         if self._http is None or self._http.closed:
@@ -139,7 +116,6 @@ class S21APIClient:
         if base_url is None:
             base_url = self.base_url
 
-        # Validation of URL
         if not url:
             raise ValueError("url is required")
 
@@ -175,7 +151,6 @@ class S21APIClient:
         async with func(**kwargs) as response:
             await response.read()
 
-        # Catching Unauthorized error
         if response.status == 401:
             if not retryable:
                 raise S21ClientError(
@@ -290,7 +265,6 @@ class S21APIClient:
         refresh_token: str | None = None,
     ) -> Session:
         """Using OIDC protocol to login into School 21 account, to use API."""
-        # Parameters check
         if not all([self.auth_url, self.auth_realm]):
             raise S21ClientError(
                 support_details="auth url and realm are required to login",
@@ -322,8 +296,6 @@ class S21APIClient:
         async with self._get_http().post(
             url=url, data=body, allow_redirects=False
         ) as response:
-            # We're not using ErrorResponseDTO because it's separate service (built
-            # on OIDC, not S21 API)
             if response.status == 401:
                 raise S21ClientError(
                     support_details="Invalid credentials (login and password)",
@@ -360,14 +332,12 @@ class S21APIClient:
 
         response = await self.get(f"/v1/participants/{nickname}")
 
-        # If result is okay - returning DTO of student data (or None, if not exists)
         if response.status == 200:
             data = await response.json()
             return ParticipantV1DTO(**data)
         elif response.status == 404:
             return None
 
-        # And if it's not "Not found" - raising an error
         self.handle_error(response)
 
     async def get_student_workplace_by_nickname(
@@ -379,10 +349,8 @@ class S21APIClient:
 
         response = await self.get(f"/v1/participants/{nickname}/workstation")
 
-        # If result is okay - returning DTO of student data (or None, if not exists)
         if response.status == 200:
             text = await response.text()
-            # Checking if there is a response
             if text.strip():
                 data = await response.json()
                 return ParticipantWorkstationV1DTO(**data)
@@ -390,5 +358,4 @@ class S21APIClient:
         elif response.status == 404:
             return None
 
-        # And if it's not "Not found" - raising an error
         self.handle_error(response)

@@ -18,7 +18,6 @@ def register_filters() -> Router:
     """Importing all needed middlewares to add them into chat admins router."""
     from app.bot.filters.is_admin import IsAdmin
 
-    # Applying filters to check if user is admin in a chat (group / supergroup)
     admin_in_community = IsAdmin(is_admin=True)
 
     router.message.filter(admin_in_community)

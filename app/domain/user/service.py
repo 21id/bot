@@ -16,7 +16,6 @@ class UserService:
 
     def __init__(self, repo: UserRepository | None) -> None:
         """Initialize User Service."""
-        # Params check
         if repo is None:
             raise ValueError("User Repository is required")
 
@@ -148,7 +147,6 @@ class UserService:
         """Upsert user."""
         user_data = user.model_dump()
 
-        # If ID is present - removing it
         if user_uuid or user_data.get("id") or user_data.get("_id"):
             if not user_uuid:
                 user_uuid = user_data.get("id") or user_data.get("_id")
@@ -176,7 +174,6 @@ class UserService:
         except DuplicateKeyError as e:
             raise DuplicateUserError(support_details=str(e.details)) from e
 
-        # Return upsert status
         if not result.acknowledged:
             raise Exception("Could not upsert user in database")
 
@@ -225,7 +222,6 @@ class UserService:
         except DuplicateKeyError as e:
             raise DuplicateUserError() from e
 
-        # Return update status
         if not result.acknowledged:
             raise RuntimeError("Could not verify user in database")
         if not result.matched_count:

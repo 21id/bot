@@ -11,7 +11,6 @@ async def disable_description(
     message: Message, container: Container, i18n: I18nContext
 ) -> None:
     """Setting description to None, if admin chose to disable it."""
-    # Setting description on join to None
     await container.chat_service.set_desc(message.chat.id)
 
     text = i18n.get("chat-admin-description-removed")
@@ -28,7 +27,6 @@ async def set_description(
     """Setting description to command argument."""
     description: str = command.args
 
-    # Setting description on join to None
     await container.chat_service.set_desc(message.chat.id, description)
 
     text = i18n.get("chat-admin-description-set", text=description)
