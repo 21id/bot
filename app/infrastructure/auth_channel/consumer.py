@@ -28,6 +28,8 @@ from aiosmtplib import SMTPException
 from pydantic import ValidationError
 from redis.exceptions import ResponseError
 
+READ_BLOCK_MS = 2000
+
 
 class AuthRequestConsumer:
     """Consumes auth-api requests and delivers them to students."""
@@ -75,7 +77,8 @@ class AuthRequestConsumer:
             self.consumer_name,
             {REQUESTS_STREAM: ">"},
             count=10,
-            block=5000,
+            # Below redis-py's 5 s socket timeout: a timed-out read can lose a request
+            block=READ_BLOCK_MS,
         )
         for _, messages in entries:
             for message_id, fields in messages:

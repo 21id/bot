@@ -11,6 +11,7 @@ from app.tests.unit.infrastructure.test_auth_channel import SECRET, make_request
 
 from aiogram.types import Message
 from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
 
 import pytest
 
@@ -187,3 +188,15 @@ async def test_not_me_still_works_after_the_number(
         None,
         None,
     )
+
+
+async def test_idle_read_ends_before_the_client_gives_up() -> None:
+    """A read that outlives the socket timeout can lose the request it was sent."""
+    container = MagicMock()
+    container.redis = Redis()
+    timeout = container.redis.connection_pool.make_connection().socket_timeout
+    container.redis.xreadgroup = AsyncMock(return_value=[])
+
+    await AuthRequestConsumer(container=container, bot=AsyncMock())._read_batch()
+
+    assert container.redis.xreadgroup.await_args.kwargs["block"] / 1000 < timeout
