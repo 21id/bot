@@ -94,11 +94,18 @@ async def test_private_admin_opens_menu(dispatcher, bot, container, i18n):
 
     method = _rendered_method(bot)
     assert method.text == i18n.get("admin-chat-menu")
-    assert [row[0].callback_data for row in method.reply_markup.inline_keyboard] == [
+    buttons = [row[0] for row in method.reply_markup.inline_keyboard]
+    assert [button.callback_data for button in buttons] == [
         AddChat().pack(),
         ChatPage().pack(),
         NotificationPause().pack(),
         MassForwardStart().pack(),
+        None,
+        None,
+    ]
+    assert [button.web_app.url for button in buttons[4:]] == [
+        "https://app.21id.uz/admin/messages",
+        "https://app.21id.uz/admin/students",
     ]
 
 

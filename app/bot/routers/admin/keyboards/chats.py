@@ -15,8 +15,11 @@ from aiogram.types import (
     KeyboardButton,
     KeyboardButtonRequestChat,
     ReplyKeyboardMarkup,
+    WebAppInfo,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+WEB_ADMIN_URL = "https://app.21id.uz/admin"
 
 
 def get(i18n: I18nContext) -> InlineKeyboardMarkup:
@@ -30,6 +33,11 @@ def get(i18n: I18nContext) -> InlineKeyboardMarkup:
     builder.button(
         text=i18n.get("btn-admin-mass-forward"), callback_data=MassForwardStart()
     )
+    for page in ("messages", "students"):
+        builder.button(
+            text=i18n.get(f"btn-admin-web-{page}"),
+            web_app=WebAppInfo(url=f"{WEB_ADMIN_URL}/{page}"),
+        )
     builder.adjust(1)
     return builder.as_markup()
 

@@ -31,6 +31,19 @@ KINDS = (
     "issuance_paid",
     "delegated_message",
     "signin_notice",
+    "admin_change",
+)
+# Identity data and sign-in methods an administrator can change
+ADMIN_CHANGES = (
+    "name",
+    "surname",
+    "phone",
+    "language",
+    "photo",
+    "sessions",
+    "passkey",
+    "id_card",
+    "face",
 )
 CARDS_URL = "https://app.21id.uz/cards"
 PREVIEW_URL = "https://app.21id.uz/issuance-preview.png"
@@ -240,6 +253,24 @@ def _signin_notice(
     return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
+def _admin_change(
+    row: dict[str, Any], i18n: I18nContext
+) -> tuple[str, InlineKeyboardMarkup] | None:
+    changes = row.get("changes")
+    lines = [
+        f"• {i18n.get(f'admin-change-{code}')}"
+        for code in ADMIN_CHANGES
+        if isinstance(changes, list) and code in changes
+    ]
+    if not lines:
+        return None
+    button = InlineKeyboardButton(
+        text=i18n.get("btn-open-security"), web_app=WebAppInfo(url=SECURITY_URL)
+    )
+    text = i18n.get("admin-change-notice", changes="\n".join(lines))
+    return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
 async def _recipient(
     container: Container, row: dict[str, Any]
 ) -> tuple[dict[str, Any], int, str] | None:
@@ -271,7 +302,11 @@ async def _prepare_delivery(
         return None
     student, recipient, language = found
     i18n = container.i18n_core.get_context(language)
-    content = await _content(container, row, student, recipient, i18n)
+    content = (
+        _admin_change(row, i18n)
+        if row["kind"] == "admin_change"
+        else await _content(container, row, student, recipient, i18n)
+    )
     if content is None or content == "blocked":
         return content
     return recipient, *content

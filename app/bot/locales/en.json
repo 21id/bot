@@ -330,5 +330,17 @@
   "web-link-confirmed": "✅ This Telegram account is now linked to the 21ID profile {nickname}.\n\nNot you? Don't use that link again, and send /help so we can unlink it.",
   "peer-result-daily-limit": "⏳ Daily limit reached. Try again tomorrow.",
   "peer-result-queued": "⏳ Telegram is busy. We'll send it to {nickname} shortly.",
-  "peer-seen-retry": "⏳ We couldn't tell the sender. Please tap again later."
+  "peer-seen-retry": "⏳ We couldn't tell the sender. Please tap again later.",
+  "btn-admin-web-messages": "✉️ Messages",
+  "btn-admin-web-students": "🎓 Students",
+  "admin-change-notice": "ℹ️ A 21ID administrator changed your account:\n{changes}\n\nQuestions? Send /help.",
+  "admin-change-name": "first name",
+  "admin-change-surname": "last name",
+  "admin-change-phone": "phone number",
+  "admin-change-language": "language",
+  "admin-change-photo": "photo (removed)",
+  "admin-change-sessions": "active sessions ended",
+  "admin-change-passkey": "passkey removed",
+  "admin-change-id_card": "ID card sign-in removed",
+  "admin-change-face": "face sign-in removed"
 }

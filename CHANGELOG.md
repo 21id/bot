@@ -5,6 +5,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Messages written on the web reach campuses and waves in each student's language with an optional button; cancel, Telegram limits, restarts and blocked bots are respected, and sign-in notices go first.
+- Default messages for new students, in order, after registration (at most five), and a test copy to the administrator.
+- A notice to the student when an administrator changes identity data or removes sign-in methods.
+- Links to the web pages for messages and students in `/admin`.
+- Students an administrator hid from search no longer appear in the bot's search.
 - `/find` (with `/search` as an alias) by nickname or stored @username, with Open profile, Notify and Ask for contact; command menus per language and chat type.
 - Notifications say who is looking and from which community, with buttons to confirm they were seen, share a contact, report mass notifications and block. Three distinct reporters in 24 hours pause the sender and alert the administrator.
 - Delivery of web-queued notifications, messages sent by apps in a student's name, and new sign-in notices; blocks, pauses and a blocked bot are respected.

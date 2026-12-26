@@ -330,5 +330,17 @@
   "web-link-confirmed": "✅ Ин аккаунти Telegram ба профили 21ID пайваст шуд: {nickname}.\n\nИн шумо нестед? Он истинодро дигар накушоед ва /help фиристед, то ҷудо кунем.",
   "peer-result-daily-limit": "⏳ Лимити рӯзона тамом шуд. Пагоҳ кӯшиш кунед.",
   "peer-result-queued": "⏳ Telegram банд аст. Ба зудӣ ба {nickname} мефиристем.",
-  "peer-seen-retry": "⏳ Ба фиристанда хабар дода нашуд. Дертар боз пахш кунед."
+  "peer-seen-retry": "⏳ Ба фиристанда хабар дода нашуд. Дертар боз пахш кунед.",
+  "btn-admin-web-messages": "✉️ Паёмҳо",
+  "btn-admin-web-students": "🎓 Донишҷӯён",
+  "admin-change-notice": "ℹ️ Маъмури 21ID ҳисоби шуморо тағйир дод:\n{changes}\n\nСавол доред? /help фиристед.",
+  "admin-change-name": "ном",
+  "admin-change-surname": "насаб",
+  "admin-change-phone": "рақами телефон",
+  "admin-change-language": "забон",
+  "admin-change-photo": "сурат (нест шуд)",
+  "admin-change-sessions": "сессияҳои фаъол қатъ шуданд",
+  "admin-change-passkey": "passkey нест шуд",
+  "admin-change-id_card": "воридшавӣ бо ID-корт нест шуд",
+  "admin-change-face": "воридшавӣ бо чеҳра нест шуд"
 }

@@ -330,5 +330,17 @@
   "web-link-confirmed": "✅ Этот аккаунт Telegram привязан к профилю 21ID {nickname}.\n\nЭто не вы? Не открывайте ту ссылку снова и отправьте /help, чтобы мы отвязали аккаунт.",
   "peer-result-daily-limit": "⏳ Дневной лимит исчерпан. Попробуйте завтра.",
   "peer-result-queued": "⏳ Telegram занят. Скоро отправим {nickname}.",
-  "peer-seen-retry": "⏳ Не удалось сообщить отправителю. Нажмите позже ещё раз."
+  "peer-seen-retry": "⏳ Не удалось сообщить отправителю. Нажмите позже ещё раз.",
+  "btn-admin-web-messages": "✉️ Сообщения",
+  "btn-admin-web-students": "🎓 Студенты",
+  "admin-change-notice": "ℹ️ Администратор 21ID изменил ваш аккаунт:\n{changes}\n\nЕсть вопросы? Отправьте /help.",
+  "admin-change-name": "имя",
+  "admin-change-surname": "фамилия",
+  "admin-change-phone": "номер телефона",
+  "admin-change-language": "язык",
+  "admin-change-photo": "фото (удалено)",
+  "admin-change-sessions": "активные сессии завершены",
+  "admin-change-passkey": "passkey удалён",
+  "admin-change-id_card": "вход по ID-карте удалён",
+  "admin-change-face": "вход по лицу удалён"
 }

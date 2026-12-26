@@ -1,6 +1,7 @@
 import asyncio
 
 from app.bootstrap import Container
+from app.bot.workers import broadcasts
 from app.bot.routers.user.web_account.delivery import deliver_next
 from app.bot.routers.user.search.delivery import deliver_pending
 from app.bot.routers.user.web_account.keyboard import test_invite as test_invite_kb
@@ -14,7 +15,7 @@ async def run(container: Container, bot: Bot) -> None:
     """Process pending student web outboxes until polling stops."""
     while True:
         results = await asyncio.gather(
-            container.web_accounts.onboard_next(),
+            _onboard_next(container),
             _notify_next(container, bot),
             deliver_next(container, bot),
             deliver_pending(container, bot),
@@ -26,6 +27,12 @@ async def run(container: Container, bot: Bot) -> None:
                     f"Student web outbox processing failed ({type(result).__name__})"
                 )
         await asyncio.sleep(2)
+
+
+async def _onboard_next(container: Container) -> None:
+    subject = await container.web_accounts.onboard_next()
+    if subject:
+        await broadcasts.enqueue_welcome(container, {"_id": subject})
 
 
 async def _notify_next(container: Container, bot: Bot) -> None:

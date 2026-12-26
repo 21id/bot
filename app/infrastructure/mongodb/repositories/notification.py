@@ -219,6 +219,8 @@ class NotificationRepository:
                 "_id": {"$in": [ObjectId(user_id) for user_id in user_ids]},
                 "is_verified": True,
                 "search_enabled_at": {"$lte": datetime.now(UTC)},
+                # An administrator may hide a student from search
+                "search_hidden": {"$ne": True},
             },
             {"_id": 1},
         )

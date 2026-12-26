@@ -13,6 +13,7 @@ from app.bot.routers.user.registration.keyboards import (
 from app.bot.routers.user.menu.keyboard import menu as menu_kb
 from app.bot.i18n.core import I18nContext
 from app.bot.utilities.email_otp import registration_subject
+from app.bot.workers import broadcasts
 
 from aiogram import F, Bot
 from aiogram.exceptions import TelegramAPIError
@@ -46,6 +47,7 @@ async def code_verification(  # noqa: C901
 
     user_tg_id = message.from_user.id
     keyboard = None
+    registered = False
 
     result = await container.verification_service.check(
         VerificationMethod.EMAIL_OTP,
@@ -155,9 +157,12 @@ async def code_verification(  # noqa: C901
 
         text = i18n.get("verification-success", nickname=student.login)
         keyboard = menu_kb.registered(i18n)
+        registered = not (verified_owner and verified_owner.is_verified)
         await state.clear()
 
     await message.reply(text, reply_markup=keyboard)
+    if registered:
+        await broadcasts.enqueue_welcome(container, {"telegram_id": user_tg_id})
 
 
 async def approve_pending_join(

@@ -11,7 +11,7 @@ from app.bot.routers.chat.community.router import (
     moderation_permission,
     sync_telegram_managers,
 )
-from app.bot.workers import search_notice, student_sync
+from app.bot.workers import broadcasts, search_notice, student_sync
 from app.domain.chat.chat import Chat
 
 from bson import ObjectId
@@ -54,6 +54,7 @@ async def run(container: Container, bot: Bot) -> None:
         _sync_managers(container, bot),
         student_sync.run(container),
         search_notice.run(container, bot),
+        broadcasts.run(container, bot),
     )
 
 

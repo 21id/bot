@@ -330,5 +330,17 @@
   "web-link-confirmed": "✅ Bu Telegram akkaunti 21ID profiliga ulandi: {nickname}.\n\nBu siz emasmi? Öşa havolani qayta oçmang va /help yuboring, biz uni uzamiz.",
   "peer-result-daily-limit": "⏳ Kunlik limit tugadi. Ertaga urinib köring.",
   "peer-result-queued": "⏳ Telegram band. Tez orada {nickname} ga yuboramiz.",
-  "peer-seen-retry": "⏳ Yuboruvçiga xabar berib bölmadi. Keyinroq yana bosing."
+  "peer-seen-retry": "⏳ Yuboruvçiga xabar berib bölmadi. Keyinroq yana bosing.",
+  "btn-admin-web-messages": "✉️ Xabarlar",
+  "btn-admin-web-students": "🎓 Talabalar",
+  "admin-change-notice": "ℹ️ 21ID administratori hisobingizni o‘zgartirdi:\n{changes}\n\nSavolingiz bormi? /help yuboring.",
+  "admin-change-name": "ism",
+  "admin-change-surname": "familiya",
+  "admin-change-phone": "telefon raqami",
+  "admin-change-language": "til",
+  "admin-change-photo": "rasm (o‘chirildi)",
+  "admin-change-sessions": "faol seanslar tugatildi",
+  "admin-change-passkey": "passkey o‘chirildi",
+  "admin-change-id_card": "ID-karta orqali kirish o‘chirildi",
+  "admin-change-face": "yuz orqali kirish o‘chirildi"
 }

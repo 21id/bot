@@ -6,6 +6,7 @@ from app.bot.routers.user.mass_invite.router import router
 from app.bot.routers.user.mass_invite.states import MassInviteStates
 from app.bot.routers.user.menu.keyboard import menu as menu_kb
 from app.bot.utilities.email_otp import email_otp_retry_after, mass_invite_subject
+from app.bot.workers import broadcasts
 from app.domain.mass_invite.mass_invite import NICKNAME_RE
 from app.domain.user.status import StudentStatus
 from app.domain.user.user import User
@@ -204,3 +205,4 @@ async def redeem_code(  # noqa: C901
             await message.answer(link.welcome_message, parse_mode=ParseMode.HTML)
         except TelegramAPIError as e:
             sentry_sdk.capture_exception(e)
+    await broadcasts.enqueue_welcome(container, {"telegram_id": telegram_id})
