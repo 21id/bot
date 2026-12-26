@@ -190,6 +190,7 @@
   "track-core": "основное обучение",
   "track-intensive": "интенсив",
   "btn-open-profile": "👤 Открыть профиль",
+  "btn-open-telegram": "💬 Профиль в Telegram",
   "btn-notify": "🔔 Уведомить",
   "btn-ask-contact": "📇 Попросить контакт",
   "peer-notify": "👋 {sender} ({wave}, {campus}) ищет вас.",

@@ -180,7 +180,7 @@ async def _welcome_student(
     if chat.id_topic_id and chat.community_id:
         try:
             owner_i18n = container.i18n_core.get_context(user.language or "en")
-            text, keyboard = await render_id_post(bot, user, owner_i18n)
+            text, keyboard = await render_id_post(container, bot, user, owner_i18n)
             post = await bot.send_message(
                 chat_id=chat.chat_id,
                 message_thread_id=chat.id_topic_id,

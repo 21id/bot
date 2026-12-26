@@ -317,7 +317,7 @@ async def _refresh(
     if not user:
         raise JobRejected("target_unavailable")
     i18n = container.i18n_core.get_context(user.language or "en")
-    text, keyboard = await render_id_post(bot, user, i18n)
+    text, keyboard = await render_id_post(container, bot, user, i18n)
     failed = 0
     async for post in container.communities.id_posts(job["_id"]):
         if not await container.communities.renew("community_id_refresh", job):

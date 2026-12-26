@@ -190,6 +190,7 @@
   "track-core": "core",
   "track-intensive": "intensive",
   "btn-open-profile": "👤 Talaba profilini oçiş",
+  "btn-open-telegram": "💬 Telegram profili",
   "btn-notify": "🔔 Xabar beriş",
   "btn-ask-contact": "📇 Kontakt söraş",
   "peer-notify": "👋 {sender} ({wave}, {campus}) sizni qidiryapti.",

@@ -33,7 +33,7 @@ async def manual_mention(
     if message.bot is None:
         return
     owner_i18n = container.i18n_core.get_context(user.language or "en")
-    text, keyboard = await render_id_post(message.bot, user, owner_i18n)
+    text, keyboard = await render_id_post(container, message.bot, user, owner_i18n)
     post = await message.answer(
         text=text, reply_markup=keyboard, parse_mode=ParseMode.HTML
     )
