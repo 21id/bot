@@ -23,7 +23,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Queued moderation and announcements with former-member consent, and ID card refresh after Telegram migration.
 - Student verification and migration audit events, with pending challenge cancellation.
 - Auth channel with auth-api over signed Redis Streams: push-approve with number match and OTP delivery for 21ID OAuth login.
-- Agent-development docs: `AGENTS.md`, architecture, ADRs, `mise.toml`, `.editorconfig`, CONTRIBUTING, SECURITY.
+- `AGENTS.md`, `CODESTYLE.md` and `SECURITY.md`.
 - Owner-created mass-invite links with school email verification and optional welcome messages.
 - Community UUIDs on student profiles, automatic group discovery when the bot joins, and private chat administration at `/admin`.
 - Notification request history and temporary sending or receiving restrictions through `/notification_pause`.
@@ -43,9 +43,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Security
 - Webhook secret rotation: set `WEBHOOK_SECRET_TOKEN_PREVIOUS` to keep accepting the old secret while Telegram switches to the new one; secrets are validated and compared in constant time.
-
 - Bind registration codes to the intended student and consume verification attempts atomically.
-
-- Raised the minimum patched versions of dnspython and Black. Existing aiohttp, certifi and PyMongo pins already satisfy the dependency alert thresholds.
+- Raised the minimum patched versions of dnspython and Black.
 - Required a school email OTP before mass-invite redemption and guarded account linking against concurrent verification.
 - Apply Debian security updates for OpenSSL, Zstandard and shadow-utils in runtime image builds.
