@@ -89,3 +89,9 @@ async def test_issue_code_requires_configuration(monkeypatch) -> None:
     monkeypatch.setenv("ROOM_IDENTITY_URL", "http://example.invalid")
     with pytest.raises(room_qr.Unavailable):
         await room_qr.issue_code(7)
+
+
+def test_every_bot_language_has_its_own_texts() -> None:
+    assert set(room_qr.TEXTS) == {"en", "ru", "uz", "uz_new", "tg"}
+    assert room_qr.text(i18n("uz_new"), "wait") == "Bir neça soniya kuting."
+    assert room_qr.text(i18n("unknown"), "wait") == room_qr.TEXTS["en"]["wait"]

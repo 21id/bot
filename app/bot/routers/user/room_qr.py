@@ -53,6 +53,15 @@ TEXTS = {
         "failed": "Hozir QR yaratib bo'lmadi. Keyinroq urinib ko'ring.",
         "wait": "Bir necha soniya kuting.",
     },
+    "uz_new": {
+        "caption": (
+            "Bu QR kodni xona kamerasiga körsating. U bir marta işlaydi va "
+            "{s} soniyada tugaydi; xabar öçiriladi."
+        ),
+        "denied": "Xona QR kodi faqat tasdiqlangan talabalar uçun.",
+        "failed": "Hozir QR yaratib bölmadi. Keyinroq urinib köring.",
+        "wait": "Bir neça soniya kuting.",
+    },
     "tg": {
         "caption": (
             "Ин QR-ро ба камераи ҳуҷра нишон диҳед. Он як бор кор мекунад ва "
@@ -67,7 +76,7 @@ TEXTS = {
 
 def text(i18n: I18nContext, key: str, **kw: object) -> str:
     """Format the room QR message in the sender's locale."""
-    table = TEXTS.get(str(i18n.locale).split("_")[0], TEXTS["en"])
+    table = TEXTS.get(str(i18n.locale), TEXTS["en"])
     return table[key].format(**kw)
 
 
