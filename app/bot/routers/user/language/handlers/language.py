@@ -47,15 +47,16 @@ async def set_language(
 
     await callback.answer(new_i18n.get("language-set-ok"), show_alert=True)
 
-    if callback_data.back_to == "settings":
-        from app.bot.routers.user.menu.keyboard import settings as settings_kb
+    if callback_data.back_to == "settings" and user:
+        from app.bot.routers.user.menu.handlers.settings import show
 
-        text = new_i18n.get("settings-text")
-        keyboard = settings_kb.get(new_i18n)
-    else:
-        from app.bot.routers.user.registration.keyboards import welcome as welcome_kb
+        await show(callback, container, str(user.id), new_i18n)
+        return
 
-        text = new_i18n.get("welcome-text")
-        keyboard = welcome_kb.get(new_i18n)
+    from app.bot.routers.user.registration.keyboards import welcome as welcome_kb
 
-    await reply_edit.answer(callback, text=text, reply_markup=keyboard)
+    await reply_edit.answer(
+        callback,
+        text=new_i18n.get("welcome-text"),
+        reply_markup=welcome_kb.get(new_i18n),
+    )

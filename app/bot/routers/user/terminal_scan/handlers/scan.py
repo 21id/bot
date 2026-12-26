@@ -67,8 +67,18 @@ async def _preview(
             ]
         ]
     )
+    origin = " · ".join(
+        record[field]
+        for field in ("device", "city", "country", "ip")
+        if record.get(field)
+    )
     await message.answer(
-        i18n.get("terminal-scan-preview", name=record["name"], domain=record["domain"]),
+        i18n.get(
+            "terminal-scan-preview",
+            name=record["name"],
+            domain=record["domain"],
+            origin=origin or i18n.get("terminal-scan-origin-unknown"),
+        ),
         reply_markup=keyboard,
     )
 

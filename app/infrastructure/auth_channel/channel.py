@@ -1,6 +1,6 @@
 import json
 import time
-from typing import Any
+from typing import Any, Literal
 
 from app.domain.auth_request.models import AuthOutcome
 from app.domain.auth_request.signing import sign
@@ -28,7 +28,7 @@ def sent_key(attempt_id: str, kind: str) -> str:
 
 
 class AuthChannel:
-    """Redis Streams channel to auth-api (contract bot-auth-channel v1)."""
+    """Redis Streams channel to auth-api (contract bot-auth-channel v1/v2)."""
 
     def __init__(self, redis: Redis, secret: str) -> None:
         """Initialize channel with shared HMAC secret."""
@@ -38,16 +38,29 @@ class AuthChannel:
         self.secret = secret
 
     async def emit(
-        self, attempt_id: str, outcome: AuthOutcome, chosen: int | None = None
+        self,
+        attempt_id: str,
+        outcome: AuthOutcome,
+        chosen: int | None = None,
+        *,
+        version: int = 1,
+        consent: Literal["granted", "denied", "page"] | None = None,
+        granted_scopes: list[str] | None = None,
     ) -> None:
-        """Publish a signed result to the results stream."""
+        """Publish a signed result to the results stream.
+
+        Version 2 answers a v2 push and carries the consent decision.
+        """
         payload: dict[str, Any] = {
-            "v": 1,
+            "v": version,
             "attempt_id": attempt_id,
             "outcome": outcome.value,
             "chosen": chosen,
             "at": int(time.time()),
         }
+        if version > 1:
+            payload["consent"] = consent
+            payload["granted_scopes"] = granted_scopes or []
         payload["sig"] = sign(payload, self.secret)
         await self.redis.xadd(
             RESULTS_STREAM,

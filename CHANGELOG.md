@@ -5,12 +5,25 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Messages written on the web reach campuses and waves in each student's language with an optional button; cancel, Telegram limits, restarts and blocked bots are respected, and sign-in notices go first.
+- Default messages for new students, in order, after registration (at most five), and a test copy to the administrator.
+- A notice to the student when an administrator changes identity data or removes sign-in methods.
+- Links to the web pages for messages and students in `/admin`.
+- Students an administrator hid from search no longer appear in the bot's search.
+- `/find` (with `/search` as an alias) by nickname or stored @username, with Open profile, Notify and Ask for contact; command menus per language and chat type.
+- Notifications say who is looking and from which community, with buttons to confirm they were seen, share a contact, report mass notifications and block. Three distinct reporters in 24 hours pause the sender and alert the administrator.
+- Delivery of web-queued notifications, messages sent by apps in a student's name, and new sign-in notices; blocks, pauses and a blocked bot are respected.
+- Contact visibility and app notice settings in the bot, shared with the web app.
+- Registration ends with a button for photo, contacts and card.
+- Student platform data (campus, wave, track) is refreshed on join and by admin request from the web.
+- Sign-in pushes show the app, permissions, IP and place, with allow or decline in Telegram.
+- `/search_notice start|stop|status`: admin-started, resumable notice about student search.
 - Mass forward in `/admin` (bot administrator only): send or forward a message, review the recipient count, confirm with a one-time button, and get a delivery report (delivered, unreachable, failed, rate-limit pauses). One run at a time.
 - Telegram owner attachment for community management, student membership history, and Telegram-derived community managers.
 - Queued moderation and announcements with former-member consent, and ID card refresh after Telegram migration.
 - Student verification and migration audit events, with pending challenge cancellation.
 - Auth channel with auth-api over signed Redis Streams: push-approve with number match and OTP delivery for 21ID OAuth login.
-- Agent-development docs: `AGENTS.md`, architecture, ADRs, `mise.toml`, `.editorconfig`, CONTRIBUTING, SECURITY.
+- `AGENTS.md`, `CODESTYLE.md` and `SECURITY.md`.
 - Owner-created mass-invite links with school email verification and optional welcome messages.
 - Community UUIDs on student profiles, automatic group discovery when the bot joins, and private chat administration at `/admin`.
 - Notification request history and temporary sending or receiving restrictions through `/notification_pause`.
@@ -20,13 +33,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Unit and integration test jobs and expanded CodeQL coverage in GitHub Actions.
 
 ### Changed
+- ID cards and search results show one "Open student profile" button and no longer link the Telegram account. Buttons on older messages keep working and also send the finder the student's profile.
+- Shorter texts in all five languages, in the recipient's language; support goes through `/help` instead of a personal account.
+- A join is welcomed once, in the student's language.
 - The bot receives Telegram updates through a webhook instead of long polling. It requires `WEBHOOK_BASE_URL` (HTTPS), `WEBHOOK_SECRET_TOKEN` and `WEBHOOK_LISTEN_PORT`; the webhook is re-registered on every start. See `docs/webhook.md`.
+
+### Fixed
+- The production compose file passes the webhook variables and port.
 
 ### Security
 - Webhook secret rotation: set `WEBHOOK_SECRET_TOKEN_PREVIOUS` to keep accepting the old secret while Telegram switches to the new one; secrets are validated and compared in constant time.
-
 - Bind registration codes to the intended student and consume verification attempts atomically.
-
-- Raised the minimum patched versions of dnspython and Black. Existing aiohttp, certifi and PyMongo pins already satisfy the dependency alert thresholds.
+- Raised the minimum patched versions of dnspython and Black.
 - Required a school email OTP before mass-invite redemption and guarded account linking against concurrent verification.
 - Apply Debian security updates for OpenSSL, Zstandard and shadow-utils in runtime image builds.

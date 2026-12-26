@@ -3,10 +3,10 @@ from datetime import datetime
 import sentry_sdk
 
 from app.bootstrap import Container
-from app.bot.i18n.core import I18nContext
 from app.bot.routers.chat.community.identity import render_id_post
 from app.bot.routers.chat.community.router import sync_telegram_managers
 from app.bot.routers.chat.join.router import router
+from app.bot.routers.chat.join.welcome import welcome_dm
 from app.domain.chat.chat import Chat
 from app.domain.user.user import User
 
@@ -39,14 +39,10 @@ async def register_chat(
 
 
 @router.chat_member(ChatMemberUpdatedFilter(member_status_changed=JOIN_TRANSITION))
-async def handle_join(
-    event: ChatMemberUpdated, container: Container, i18n: I18nContext, bot: Bot
-) -> None:
+async def handle_join(event: ChatMemberUpdated, container: Container, bot: Bot) -> None:
     """Record a student joining or apply the configured policy to a new bot."""
     member = event.new_chat_member.user
-    await _record_member(
-        container, bot, i18n, event.chat.id, member, event.date, joined=True
-    )
+    await _record_member(container, bot, event.chat.id, member, event.date, joined=True)
     if event.new_chat_member.status in (
         ChatMemberStatus.CREATOR,
         ChatMemberStatus.ADMINISTRATOR,
@@ -56,13 +52,12 @@ async def handle_join(
 
 @router.chat_member(ChatMemberUpdatedFilter(member_status_changed=LEAVE_TRANSITION))
 async def handle_leave(
-    event: ChatMemberUpdated, container: Container, i18n: I18nContext, bot: Bot
+    event: ChatMemberUpdated, container: Container, bot: Bot
 ) -> None:
     """Record a student leaving and revoke any Telegram-derived grant."""
     await _record_member(
         container,
         bot,
-        i18n,
         event.chat.id,
         event.new_chat_member.user,
         event.date,
@@ -86,26 +81,21 @@ async def member_role_changed(
 
 
 @router.message(F.new_chat_members)
-async def service_join(
-    message: Message, container: Container, i18n: I18nContext, bot: Bot
-) -> None:
+async def service_join(message: Message, container: Container, bot: Bot) -> None:
     """Track service-message joins when member updates are unavailable."""
     for member in message.new_chat_members or []:
         await _record_member(
-            container, bot, i18n, message.chat.id, member, message.date, joined=True
+            container, bot, message.chat.id, member, message.date, joined=True
         )
 
 
 @router.message(F.left_chat_member)
-async def service_leave(
-    message: Message, container: Container, i18n: I18nContext, bot: Bot
-) -> None:
+async def service_leave(message: Message, container: Container, bot: Bot) -> None:
     """Track service-message departures when member updates are unavailable."""
     if message.left_chat_member:
         await _record_member(
             container,
             bot,
-            i18n,
             message.chat.id,
             message.left_chat_member,
             message.date,
@@ -116,7 +106,6 @@ async def service_leave(
 async def _record_member(
     container: Container,
     bot: Bot,
-    i18n: I18nContext,
     chat_id: int,
     member: TelegramUser,
     at: datetime,
@@ -127,13 +116,8 @@ async def _record_member(
     if not chat or not chat.community_id:
         return
     if member.is_bot:
-        if (
-            joined
-            and member.id != bot.id
-            and chat.is_configured
-            and chat.moderation.anti_bots
-        ):
-            await _remove_bot(container, bot, chat_id, member.id)
+        if joined:
+            await _remove_bot(container, bot, chat, member.id)
         return
 
     user = await container.user_service.get_by_telegram_id(member.id)
@@ -141,24 +125,37 @@ async def _record_member(
         return
 
     await container.user_service.update_telegram_username(user, member.username)
+    if joined:
+        user = await container.student_sync.refresh(user)
     changed = await container.communities.update_membership(
         chat.community_id, user.id, member.id, joined, at
     )
     if not changed:
         return
     if joined:
-        await container.chat_service.add_member(chat, user.id)
-        if chat.is_configured and await container.redis.set(
-            f"rl:community-welcome:{chat_id}:{member.id}", 1, nx=True, ex=60
-        ):
-            await _welcome_student(container, bot, chat, user, member.id, i18n)
+        await _admit(container, bot, chat, user, member.id)
     else:
         await container.user_service.remove_community(user.id, chat.community_id)
 
 
-async def _remove_bot(
-    container: Container, bot: Bot, chat_id: int, telegram_id: int
+async def _admit(
+    container: Container, bot: Bot, chat: Chat, user: User, telegram_id: int
 ) -> None:
+    """Record a new member and greet them once."""
+    await container.chat_service.add_member(chat, user.id)
+    if chat.is_configured and await container.redis.set(
+        f"rl:community-welcome:{chat.chat_id}:{telegram_id}", 1, nx=True, ex=60
+    ):
+        await _welcome_student(container, bot, chat, user, telegram_id)
+
+
+async def _remove_bot(
+    container: Container, bot: Bot, chat: Chat, telegram_id: int
+) -> None:
+    """Ban a bot that joined a group with the anti-bot filter on."""
+    if telegram_id == bot.id or not (chat.is_configured and chat.moderation.anti_bots):
+        return
+    chat_id = chat.chat_id
     if not await container.redis.set(
         f"rl:community-bot:{chat_id}:{telegram_id}", 1, nx=True, ex=60
     ):
@@ -179,11 +176,11 @@ async def _welcome_student(
     chat: Chat,
     user: User,
     user_tg_id: int,
-    i18n: I18nContext,
 ) -> None:
     if chat.id_topic_id and chat.community_id:
         try:
-            text, keyboard = await render_id_post(bot, user)
+            owner_i18n = container.i18n_core.get_context(user.language or "en")
+            text, keyboard = await render_id_post(container, bot, user, owner_i18n)
             post = await bot.send_message(
                 chat_id=chat.chat_id,
                 message_thread_id=chat.id_topic_id,
@@ -199,13 +196,4 @@ async def _welcome_student(
                 message="community ID post failed", level="warning"
             )
 
-    try:
-        text = i18n.get(
-            "chat-join-welcome", nickname=user.nickname, chat_title=chat.title
-        )
-        if chat.desc_on_join:
-            text += i18n.get("chat-join-message", text=chat.desc_on_join)
-        await bot.send_message(chat_id=user_tg_id, text=text)
-    except TelegramAPIError:
-        # User hasn't started the bot or blocked it.
-        pass
+    await welcome_dm(container, bot, chat, user, user_tg_id)

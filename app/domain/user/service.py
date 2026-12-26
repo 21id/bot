@@ -1,5 +1,5 @@
 from datetime import datetime, UTC
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator
 
 from app.domain.notification.service import NotificationDirection
 from app.domain.user.errors import DuplicateUserError
@@ -16,7 +16,6 @@ class UserService:
 
     def __init__(self, repo: UserRepository | None) -> None:
         """Initialize User Service."""
-        # Params check
         if repo is None:
             raise ValueError("User Repository is required")
 
@@ -56,7 +55,11 @@ class UserService:
         try:
             result = await self.repo.update(
                 user_id,
-                {"$set": {"telegram_id": telegram_id}},
+                {
+                    "$set": {"telegram_id": telegram_id},
+                    # A block of the previous account says nothing about this one
+                    "$unset": {"bot_blocked_at": ""},
+                },
                 conditions={"is_verified": True, "telegram_id": None},
             )
         except DuplicateKeyError:
@@ -67,6 +70,7 @@ class UserService:
         """Record web email verification while preserving any verified user."""
         record = VerificationRecord(method=VerificationMethod.EMAIL_OTP)
         user.is_verified = True
+        user.search_enabled_at = record.verified_at
         user.verified_at = record.verified_at
         user.telegram_id = None
         user.verifications = [record]
@@ -88,9 +92,12 @@ class UserService:
                         "parallel": user.parallel,
                         "is_verified": True,
                         "verified_at": record.verified_at,
+                        "search_enabled_at": record.verified_at,
+                        "school_synced_at": user.school_synced_at,
                     },
                     "$unset": {
                         "telegram_id": "",
+                        "bot_blocked_at": "",
                         "invite_otp": "",
                         "invite_expires_at": "",
                         "migration_attempts": "",
@@ -140,7 +147,6 @@ class UserService:
         """Upsert user."""
         user_data = user.model_dump()
 
-        # If ID is present - removing it
         if user_uuid or user_data.get("id") or user_data.get("_id"):
             if not user_uuid:
                 user_uuid = user_data.get("id") or user_data.get("_id")
@@ -154,13 +160,20 @@ class UserService:
             user_data.pop("telegram_username", None)
             user_data.pop("notification_send_paused_until", None)
             user_data.pop("notification_receive_paused_until", None)
+            # Owned by their own targeted updates; a stale model must not win
+            for field in (
+                "school_synced_at",
+                "bot_blocked_at",
+                "search_notice_sent_at",
+                "search_enabled_at",
+            ):
+                user_data.pop(field, None)
 
         try:
             result = await self.repo.upsert_by_uuid(user_data, user_uuid)
         except DuplicateKeyError as e:
             raise DuplicateUserError(support_details=str(e.details)) from e
 
-        # Return upsert status
         if not result.acknowledged:
             raise Exception("Could not upsert user in database")
 
@@ -172,12 +185,18 @@ class UserService:
             record: Completed verification, appended to user's verifications.
         """
         conditions: dict[str, object] = {}
+        searchable: dict[str, datetime] = {}
+        if not user.is_verified:
+            # New registrations are searchable at once; existing students wait
+            # for their notice
+            searchable["search_enabled_at"] = record.verified_at
         unset = {"invite_otp": "", "migration_attempts": ""}
         if (
             user.telegram_id != record.telegram_id
             or record.method == VerificationMethod.MIGRATION_OTP
         ):
             unset["telegram_username"] = ""
+            unset["bot_blocked_at"] = ""
         if record.method == VerificationMethod.MIGRATION_OTP:
             conditions["telegram_id"] = user.telegram_id
         else:
@@ -194,6 +213,7 @@ class UserService:
                         "is_verified": True,
                         "verified_at": record.verified_at,
                         "telegram_id": record.telegram_id,
+                        **searchable,
                     },
                     "$push": {"verifications": record.model_dump()},
                 },
@@ -202,11 +222,14 @@ class UserService:
         except DuplicateKeyError as e:
             raise DuplicateUserError() from e
 
-        # Return update status
         if not result.acknowledged:
             raise RuntimeError("Could not verify user in database")
         if not result.matched_count:
             raise DuplicateUserError()
+
+    async def store_school_data(self, user_id: str, data: dict[str, Any]) -> None:
+        """Save the latest platform snapshot of a student."""
+        await self.repo.update(user_id, {"$set": data})
 
     async def set_language(self, user_id: str, language: str) -> None:
         """Persist the user's chosen locale to the database."""
@@ -271,6 +294,10 @@ class UserService:
             user_id,
             {
                 "$set": {"telegram_id": new_tg_id, "is_verified": True},
-                "$unset": {"migration_attempts": "", "telegram_username": ""},
+                "$unset": {
+                    "migration_attempts": "",
+                    "telegram_username": "",
+                    "bot_blocked_at": "",
+                },
             },
         )

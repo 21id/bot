@@ -1,0 +1,449 @@
+"""Messages an administrator writes on the web for campuses and waves.
+
+The web stores the broadcast; this worker expands the audience into one delivery
+row per student and sends them. A row is claimed before the send and never sent
+again when the outcome is unknown, so a restart cannot repeat a message.
+"""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import sentry_sdk
+
+from app.bootstrap import Container
+from app.bot.routers.admin.handlers import mass_forward
+from app.domain.mass_forward.delivery import SEND_INTERVAL
+
+from aiogram import Bot
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from pymongo import ReturnDocument
+from pymongo.errors import BulkWriteError
+
+SLOT = "rl:broadcast"
+# Longer TTLs on these keys mean another queue was told by Telegram to wait
+OTHER_SLOTS = ("rl:web-delivery:global", "rl:search-notice")
+# Sign-in and security notices go before any broadcast
+PRIORITY_KINDS = ["signin_notice", "admin_change"]
+BATCH = 200
+LEASE = timedelta(seconds=30)
+STALE = timedelta(minutes=5)
+UNLINKED_RETRY = timedelta(hours=1)
+UNLINKED_LIMIT = timedelta(days=30)
+MAX_DEFAULTS = 5
+FALLBACK = {"uz_new": "uz", "tg": "ru"}
+
+Row = dict[str, Any]
+
+
+def localized(texts: dict[str, str], language: str) -> str | None:
+    """Pick the student's language, its closest one, English, then any."""
+    for code in (language, FALLBACK.get(language, ""), "en", *texts):
+        if texts.get(code):
+            return texts[code]
+    return None
+
+
+def audience_query(audience: Row) -> Row:
+    """Select the verified students of an audience; empty lists mean everyone."""
+    query: Row = {"is_verified": True}
+    if campuses := audience.get("campuses"):
+        query["campus.short_name"] = {"$in": campuses}
+    if waves := audience.get("waves"):
+        query["wave_name"] = {"$in": waves}
+    tracks = {
+        "core": {"parallel": "Core program"},
+        "intensive": {"parallel": {"$nin": [None, "", "Core program"]}},
+    }
+    if parallels := audience.get("parallels"):
+        query["$or"] = [tracks[name] for name in parallels]
+    return query
+
+
+def _delivery(
+    broadcast_id: str, user_id: object, reason: str, now: datetime, **extra: object
+) -> Row:
+    return {
+        "_id": f"{broadcast_id}:{user_id}",
+        "broadcast_id": broadcast_id,
+        "user_id": user_id,
+        "reason": reason,
+        "status": "pending",
+        "error_code": None,
+        "created_at": now,
+        "available_at": now,
+        "finished_at": None,
+        **extra,
+    }
+
+
+async def _insert_new(container: Container, rows: list[Row]) -> int:
+    """Insert the rows that do not exist yet and return their number."""
+    try:
+        await container.mongo.db["broadcast_deliveries"].insert_many(
+            rows, ordered=False
+        )
+    except BulkWriteError as e:
+        if any(error["code"] != 11000 for error in e.details["writeErrors"]):
+            raise
+        return int(e.details["nInserted"])
+    return len(rows)
+
+
+async def enqueue_welcome(container: Container, student: Row) -> None:
+    """Queue the default messages for a student who has just registered.
+
+    `student` is a filter that finds them. A failure here never breaks the
+    registration that calls it.
+    """
+    try:
+        db = container.mongo.db
+        user = await db["user"].find_one({**student, "is_verified": True})
+        if not user or not user.get("verified_at"):
+            return
+        defaults = db["broadcasts"].find(
+            {
+                "is_default": True,
+                "status": {"$ne": "archived"},
+                "default_since": {"$lte": user["verified_at"]},
+            },
+            sort=[("position", 1), ("_id", 1)],
+        )
+        now = datetime.now(UTC)
+        rows: list[Row] = []
+        async for broadcast in defaults:
+            query = audience_query(broadcast.get("audience") or {})
+            if not await db["user"].count_documents({"_id": user["_id"], **query}):
+                continue
+            position = len(rows)
+            row = _delivery(
+                broadcast["_id"], user["_id"], "welcome", now, position=position
+            )
+            # One message per second per chat
+            row["available_at"] = now + timedelta(seconds=position)
+            rows.append(row)
+            if len(rows) == MAX_DEFAULTS:
+                break
+        if rows:
+            await _insert_new(container, rows)
+    except Exception as e:
+        sentry_sdk.capture_exception(e)
+
+
+async def expand_next(container: Container) -> bool:
+    """Add one batch of the audience of a sending broadcast."""
+    db = container.mongo.db
+    now = datetime.now(UTC)
+    broadcast = await db["broadcasts"].find_one_and_update(
+        {
+            "status": "sending",
+            "expanded": {"$ne": True},
+            "lease_until": {"$not": {"$gt": now}},
+        },
+        {"$set": {"lease_until": now + LEASE}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if broadcast is None:
+        return False
+
+    query = audience_query(broadcast.get("audience") or {})
+    query["telegram_id"] = {"$type": "number"}
+    if after := broadcast.get("expanded_after"):
+        query["_id"] = {"$gt": after}
+    users = await (
+        db["user"].find(query, {"_id": 1}).sort("_id", 1).limit(BATCH).to_list(BATCH)
+    )
+    added = 0
+    if users:
+        added = await _insert_new(
+            container,
+            [_delivery(broadcast["_id"], user["_id"], "send", now) for user in users],
+        )
+    update: Row = {"expanded": len(users) < BATCH}
+    if users:
+        update["expanded_after"] = users[-1]["_id"]
+    result = await db["broadcasts"].update_one(
+        {"_id": broadcast["_id"], "status": "sending"},
+        {
+            "$set": update,
+            "$unset": {"lease_until": ""},
+            "$inc": {"counts.total": added},
+        },
+    )
+    if not result.matched_count:
+        # Canceled while this batch was being added
+        await db["broadcast_deliveries"].update_many(
+            {"broadcast_id": broadcast["_id"], "reason": "send", "status": "pending"},
+            {
+                "$set": {
+                    "status": "failed",
+                    "error_code": "canceled",
+                    "finished_at": now,
+                }
+            },
+        )
+    return True
+
+
+async def _finish_broadcasts(container: Container) -> None:
+    """Mark a broadcast sent once nothing of it is left, with exact counts."""
+    db = container.mongo.db
+    deliveries = db["broadcast_deliveries"]
+    async for broadcast in db["broadcasts"].find(
+        {"status": "sending", "expanded": True}, {"_id": 1}
+    ):
+        match = {"broadcast_id": broadcast["_id"], "reason": "send"}
+        counted = {
+            group["_id"]: group["count"]
+            async for group in deliveries.aggregate(
+                [
+                    {"$match": match},
+                    {"$group": {"_id": "$status", "count": {"$sum": 1}}},
+                ]
+            )
+        }
+        if counted.get("pending") or counted.get("processing"):
+            continue
+        await db["broadcasts"].update_one(
+            {"_id": broadcast["_id"], "status": "sending"},
+            {
+                "$set": {
+                    "status": "sent",
+                    "finished_at": datetime.now(UTC),
+                    "counts": {
+                        "total": sum(counted.values()),
+                        "delivered": counted.get("done", 0),
+                        "failed": counted.get("failed", 0),
+                        "blocked": counted.get("blocked", 0),
+                    },
+                },
+                # The web allows one document with this marker at a time
+                "$unset": {"sending": ""},
+            },
+        )
+
+
+async def _recover(container: Container) -> None:
+    """Close claims of a stopped process without sending them again."""
+    now = datetime.now(UTC)
+    for name in ("broadcast_deliveries", "broadcast_tests"):
+        async for row in container.mongo.db[name].find(
+            {"status": "processing", "claimed_at": {"$lt": now - STALE}}
+        ):
+            await _finish(container, name, row, "failed", "unconfirmed")
+
+
+async def _finish(
+    container: Container,
+    collection: str,
+    row: Row,
+    status: str,
+    error_code: str | None = None,
+) -> None:
+    db = container.mongo.db
+    result = await db[collection].update_one(
+        {"_id": row["_id"], "status": "processing"},
+        {
+            "$set": {
+                "status": status,
+                "error_code": error_code,
+                "finished_at": datetime.now(UTC),
+            }
+        },
+    )
+    if (
+        result.modified_count
+        and row.get("reason") == "send"
+        and error_code != "canceled"
+    ):
+        counter = "delivered" if status == "done" else status
+        await db["broadcasts"].update_one(
+            {"_id": row["broadcast_id"]}, {"$inc": {f"counts.{counter}": 1}}
+        )
+
+
+async def _release(
+    container: Container, collection: str, row: Row, available_at: datetime
+) -> None:
+    await container.mongo.db[collection].update_one(
+        {"_id": row["_id"], "status": "processing"},
+        {"$set": {"status": "pending", "available_at": available_at}},
+    )
+
+
+async def _yields(container: Container) -> bool:
+    """Whether another sender must go first."""
+    if mass_forward.running():
+        return True
+    for key in OTHER_SLOTS:
+        if await container.redis.ttl(key) > 1:
+            return True
+    now = datetime.now(UTC)
+    return bool(
+        await container.mongo.db["web_delivery_outbox"].find_one(
+            {
+                "status": "pending",
+                "kind": {"$in": PRIORITY_KINDS},
+                "available_at": {"$not": {"$gt": now}},
+            },
+            {"_id": 1},
+        )
+    )
+
+
+async def _claim(container: Container) -> tuple[str, Row] | None:
+    """Take a test message first, then welcomes, then the broadcast."""
+    now = datetime.now(UTC)
+    for name, order in (
+        ("broadcast_tests", [("created_at", 1)]),
+        (
+            "broadcast_deliveries",
+            [("reason", -1), ("available_at", 1), ("position", 1)],
+        ),
+    ):
+        row = await container.mongo.db[name].find_one_and_update(
+            {"status": "pending", "available_at": {"$not": {"$gt": now}}},
+            {"$set": {"status": "processing", "claimed_at": now}},
+            sort=order,
+            return_document=ReturnDocument.AFTER,
+        )
+        if row:
+            return name, row
+    return None
+
+
+async def send_next(container: Container, bot: Bot) -> bool:
+    """Deliver one message; False when there is nothing to do right now."""
+    if await _yields(container):
+        return False
+    # 20 messages per second across replicas
+    interval = int(SEND_INTERVAL * 1000)
+    if not await container.redis.set(SLOT, 1, nx=True, px=interval):
+        wait = await container.redis.pttl(SLOT)
+        if wait > 1000:
+            return False
+        await asyncio.sleep(max(wait, 0) / 1000)
+        return True
+    claimed = await _claim(container)
+    if claimed is None:
+        await _finish_broadcasts(container)
+        return False
+    return await _deliver(container, bot, *claimed)
+
+
+async def _deliver(container: Container, bot: Bot, collection: str, row: Row) -> bool:
+    db = container.mongo.db
+    now = datetime.now(UTC)
+    reason = row.get("reason")
+    broadcast = await db["broadcasts"].find_one({"_id": row["broadcast_id"]})
+    # The state is read right before the send, so cancel takes effect at once
+    if broadcast is None or (
+        (reason == "send" and broadcast["status"] != "sending")
+        or (
+            reason == "welcome"
+            and (not broadcast.get("is_default") or broadcast["status"] == "archived")
+        )
+    ):
+        await _finish(container, collection, row, "failed", "canceled")
+        return True
+    if reason == "welcome" and await db["broadcast_deliveries"].find_one(
+        {
+            "user_id": row["user_id"],
+            "reason": "welcome",
+            "status": {"$in": ["pending", "processing"]},
+            "position": {"$lt": row["position"]},
+        }
+    ):
+        await _release(container, collection, row, now + timedelta(seconds=1))
+        return True
+
+    user = await db["user"].find_one({"_id": row["user_id"], "is_verified": True})
+    if not user:
+        await _finish(container, collection, row, "failed", "not_verified")
+        return True
+    chat_id = user.get("telegram_id")
+    if not chat_id:
+        # Registered on the web: the welcome waits until Telegram is linked
+        if reason == "welcome" and now - row["created_at"] < UNLINKED_LIMIT:
+            await _release(container, collection, row, now + UNLINKED_RETRY)
+        else:
+            await _finish(container, collection, row, "failed", "no_telegram")
+        return True
+    if user.get("bot_blocked_at"):
+        await _finish(container, collection, row, "blocked", "bot_blocked")
+        return True
+    if reason == "welcome" and not await container.redis.set(
+        f"rl:broadcast:chat:{chat_id}", 1, nx=True, ex=1
+    ):
+        await _release(container, collection, row, row["available_at"])
+        return False
+
+    await _send(container, bot, collection, row, broadcast, user)
+    return True
+
+
+def _button(broadcast: Row, language: str) -> InlineKeyboardMarkup | None:
+    button = broadcast.get("button")
+    if not button or not (label := localized(button["labels"], language)):
+        return None
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=label, url=button["url"])]]
+    )
+
+
+async def _send(
+    container: Container,
+    bot: Bot,
+    collection: str,
+    row: Row,
+    broadcast: Row,
+    user: Row,
+) -> None:
+    language = user.get("language") or "en"
+    text = localized(broadcast.get("texts") or {}, language)
+    if not text:
+        await _finish(container, collection, row, "failed", "empty")
+        return
+    try:
+        await bot.send_message(
+            user["telegram_id"],
+            text=text,
+            parse_mode=None,
+            reply_markup=_button(broadcast, language),
+        )
+    except TelegramRetryAfter as e:
+        delay = max(1, e.retry_after)
+        await container.redis.set(SLOT, 1, ex=delay)
+        # Every replica is held by the slot; the row keeps its place in line
+        await _release(
+            container, collection, row, row.get("available_at") or row["created_at"]
+        )
+    except TelegramForbiddenError:
+        await container.notification_service.set_bot_blocked(user["telegram_id"], True)
+        await _finish(container, collection, row, "blocked", "bot_blocked")
+    except TelegramBadRequest:
+        await _finish(container, collection, row, "failed", "rejected")
+    except TelegramAPIError as e:
+        sentry_sdk.capture_exception(e)
+        await _finish(container, collection, row, "failed", "unconfirmed")
+    else:
+        await _finish(container, collection, row, "done")
+
+
+async def run(container: Container, bot: Bot) -> None:
+    """Expand and deliver broadcasts until cancelled."""
+    while True:
+        try:
+            expanded = await expand_next(container)
+            if await send_next(container, bot) or expanded:
+                continue
+            await _recover(container)
+        except Exception as e:
+            sentry_sdk.capture_exception(e)
+        await asyncio.sleep(1)

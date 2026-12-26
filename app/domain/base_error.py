@@ -13,7 +13,7 @@ class BaseError(Exception):
         """Base error initialization."""
         # Text for user
         self.client_message = client_message or (
-            "No additional information provided. " "Contact @megaplov"
+            "No additional information provided. " "Use /help to reach us."
         )
         # Text for admin
         self.support_details = support_details or self.message

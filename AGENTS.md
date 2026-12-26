@@ -27,7 +27,7 @@ This repo is the Telegram bot. Sibling repos: `../auth-api`, `../21face`.
 
 ## Stack
 
-Python 3.14 · aiogram 3 (polling, Redis FSM storage) · MongoDB via Motor · Redis ·
+Python 3.14 · aiogram 3 (webhook, Redis FSM storage) · MongoDB via Motor · Redis ·
 aiosmtplib (Brevo SMTP relay, port 587 STARTTLS) + Jinja2 templates · Pydantic v2 ·
 sentry-sdk → **Bugsink** for errors · Docker (non-root), GHCR.
 
@@ -38,7 +38,7 @@ app/
   __main__.py          env validation, sentry init → bootstrap() → bot.main()
   bootstrap.py         builds infra → repos → services; returns Container (DI)
   bot/                 Telegram layer only (aiogram)
-    bot.py             Dispatcher, middlewares, RedisStorage (TTL), polling, shutdown
+    bot.py             Dispatcher, middlewares, RedisStorage (TTL), webhook, shutdown
     i18n/              I18nCore (loads locales/*.json), I18nMiddleware (+ db_user)
     locales/           en, ru, uz (old Latin), uz_new (new Latin), tg — same keys everywhere
     middlewares/       ErrorMiddleware (Sentry + one admin message + user UUID)
@@ -90,14 +90,13 @@ Other scripts: `scripts/dev.sh` (loads `dev.env`, starts compose, runs the bot),
 `scripts/test.prod.sh` (runs with `prod.env`), `scripts/build.sh` (interactive
 podman/docker image build; the maintainer edits it by hand — do not touch).
 
-mise tasks wrap the same commands (`mise.toml`): `mise run install`, `dev`, `test`,
-`lint` (flake8 + black --check + mypy), `fmt` (black), `check` (lint + test).
 Python 3.14, mypy strict (`mypy.ini`). No uv: dependencies are pinned in
 `requirements*.txt`.
 
 Required env vars are listed in `materials/.env.sample` (`BOTAPI_TOKEN`,
 `ADMIN_ID`, `MONGO_*`, `REDIS_*`, `S21API_*`, `SMTP_*`, `TEMPLATES_BASEDIR`,
-optional `SENTRY_DSN`, `ENVIRONMENT`).
+optional `SENTRY_DSN`, `ENVIRONMENT`, and the webhook variables in
+[docs/webhook.md](docs/webhook.md)).
 
 ## Layering
 
@@ -119,21 +118,12 @@ this bot over Redis Streams, HMAC-signed with `AUTH_CHANNEL_SECRET`. Frozen cont
 - Public OIDC `sub` = User `_id` hex. Users are onboarded only via the bot.
 - Never log codes, signatures or PII from channel messages.
 
-## Conventions
-
-- Locales: `app/bot/locales/` has 5 files (en, ru, uz, uz_new, tg) with identical
-  keys and placeholders; add every key to all of them.
-- Feature folder under `routers/`: `router.py` (+ `register_filters()`),
-  `callback.py`, `states.py`, `handlers/*.py`, `keyboard(s)/*.py`.
-- Style: [CODESTYLE.md](CODESTYLE.md).
-
 ## Git
 
 Work off `develop`; `main` is releases. Feature branches from `develop`
 (`feat/...`, `fix/...`), Conventional Commits (`feat:`, `fix:`, `docs:`,
-`refactor:`, `test:`, `chore:`). Agents do not commit or push unless asked.
-Keep `CHANGELOG.md` `[Unreleased]` updated. See [CONTRIBUTING.md](CONTRIBUTING.md),
-[docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/).
+`refactor:`, `test:`, `chore:`). **Agents do not commit or push unless asked.**
+Keep `CHANGELOG.md` `[Unreleased]` updated.
 
 ## Rules for changes
 
@@ -147,5 +137,11 @@ Keep `CHANGELOG.md` `[Unreleased]` updated. See [CONTRIBUTING.md](CONTRIBUTING.m
 - Anything that sends e-mail or messages to a third party must be rate-limited via
   Redis (`rl:*` keys, `SET NX EX`).
 - Nicknames: ASCII letters only, 1–8 chars; workstation location is not sensitive.
-- Branches: work on `develop`; `main` is releases. **Do not commit or push unless the
-  maintainer asks** — leave changes for review.
+
+## Brand
+
+Brand: any logo, colour or font (images, cards, messages) follows `../brand/BRAND.md`. In running text write "21ID".
+
+## Security (check before finishing)
+
+Read the checklist at the top of `../brand/security/RULES.md` and confirm your change meets it, then run `bash ../brand/security/check.sh .`. Name any rule you could not meet in your report.

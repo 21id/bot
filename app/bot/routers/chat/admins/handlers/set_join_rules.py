@@ -24,7 +24,6 @@ async def allow_intensive(
 
         return
 
-    # Setting 'allow_intensive' in chat settings
     result = False
     if action in positive_actions:
         result = True
@@ -56,7 +55,6 @@ async def allow_core(
 
         return
 
-    # Setting 'allow_core' in chat settings
     result = False
     if action in positive_actions:
         result = True

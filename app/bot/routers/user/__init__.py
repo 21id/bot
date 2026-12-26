@@ -16,14 +16,18 @@ def register_sub_routers() -> Router:
         language,
         mass_invite,
         web_account,
+        report,
         terminal_scan,
         room_qr,
+        feedback,
     )
 
     routers = [
         web_account.router,
+        report.router,
         terminal_scan.router,
         room_qr.router,
+        feedback.router,
         # Temporary: before registration, so mi_ deeplinks and states win
         mass_invite.register_filters(),
         approve_join.router,

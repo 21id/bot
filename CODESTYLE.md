@@ -93,7 +93,7 @@ async def notify_user(
 - All text goes through `i18n.get("key", **placeholders)`; add the key to **every**
   file in `app/bot/locales/` (en, ru, uz, uz_new, tg) with the same placeholders.
 - Style: emoji prefix (👋 ⚠️ ❗️ 🪪 ✅ ❌ ℹ️), short sentences, numbered steps when
-  the user must act, support contact `@megaplov`.
+  the user must act, support through `/help` (never a personal handle).
 - Never put exception text (`str(e)`) into user messages. Users see a generic text
   plus the error UUID; details go to Sentry/Bugsink and the admin.
 - Anything sent with `ParseMode.HTML` escapes data with `html.escape(...)`.

@@ -13,7 +13,6 @@ class UserRepository:
 
     def __init__(self, client: MongoClient | None) -> None:
         """Initialize User Repository."""
-        # Params check
         if not all([client]):
             raise ValueError("MongoDB client is required")
 
@@ -62,7 +61,6 @@ class UserRepository:
             return await self.collection.update_one(
                 {"_id": ObjectId(user_uuid)}, {"$set": user_data}
             )
-        # Otherwise - just inserting
         else:
             return await self.collection.insert_one(user_data)
 

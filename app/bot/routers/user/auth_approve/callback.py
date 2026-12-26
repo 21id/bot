@@ -2,7 +2,10 @@ from aiogram.filters.callback_data import CallbackData
 
 
 class AuthApprove(CallbackData, prefix="aa"):
-    """Number tap (digits) or "Not me" (x) on a sign-in push: aa:{attempt}:{n|x}."""
+    """Tap on a sign-in push: aa:{attempt}:{n|x|a|d}.
+
+    A number, "Not me" (x), or the allow (a) / decline (d) answer after it.
+    """
 
     attempt_id: str
     choice: str

@@ -1,7 +1,10 @@
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from app.bot.routers.user.terminal_scan.callback import TerminalDecision
 from app.bot.routers.user.terminal_scan.decode import decode_qr
+from app.bot.routers.user.terminal_scan.handlers.scan import _preview
 from app.infrastructure.terminal_login import TerminalLogins, parse_link, scan_digest
 
 UUID = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"
@@ -48,3 +51,26 @@ async def test_decide_is_atomic_and_bound_to_live_terminal_record() -> None:
     }
     assert not await logins.decide("bad.*", 7, "a" * 24, True)
     assert len(TerminalDecision(action="a", handle=handle).pack()) <= 64
+
+
+@pytest.mark.parametrize(
+    ("origin", "shown"),
+    [
+        ({"device": "CLI", "city": "Tashkent", "ip": "10.0.0.1"}, None),
+        ({"ip": "", "device": "", "city": None}, "terminal-scan-origin-unknown"),
+    ],
+)
+async def test_preview_shows_the_request_origin(origin, shown) -> None:
+    container = AsyncMock()
+    container.user_service.get_by_telegram_id.return_value = MagicMock(is_verified=True)
+    container.terminal_logins.preview.return_value = (
+        {"name": "21id terminal", "domain": "auth.21id.uz", **origin},
+        "a" * 32,
+    )
+    i18n = MagicMock()
+    i18n.get.side_effect = lambda key, **kwargs: kwargs.get("origin", key)
+    message = AsyncMock()
+
+    await _preview(message, container, i18n, UUID)
+
+    assert message.answer.await_args.args[0] == (shown or "CLI · Tashkent · 10.0.0.1")

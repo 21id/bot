@@ -189,6 +189,7 @@ async def test_registration_rechecks_disabled_exact_link_before_approval() -> No
 
     person = student()
     container, db = storage()
+    container.student_sync.refresh = AsyncMock(return_value=person)
     requests = AsyncMock()
     requests.find_one.return_value = {"invite_link": "original-link"}
     container.mongo.db.__getitem__.side_effect = lambda key: (

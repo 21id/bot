@@ -5,11 +5,16 @@ import pytest
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import SendMessage
 
+from app.bot.i18n.core import I18nCore
+from app.tests.conftest import LOCALES_DIR
 from app.bot.routers.user.web_account.delivery import (
     CARDS_URL,
     PREVIEW_URL,
     deliver_next,
 )
+
+I18N = I18nCore(locales_dir=str(LOCALES_DIR))
+I18N.load()
 
 
 def setup_delivery(kind="issuance_notice"):
@@ -41,6 +46,8 @@ def setup_delivery(kind="issuance_notice"):
         mongo=SimpleNamespace(db=tables),
         redis=SimpleNamespace(set=AsyncMock(return_value=True)),
         admin_id=99,
+        i18n_core=I18N,
+        notification_service=AsyncMock(),
     )
     bot = SimpleNamespace(
         send_message=AsyncMock(return_value=SimpleNamespace(message_id=7))
@@ -169,5 +176,23 @@ async def test_wrong_paid_order_owner_is_suppressed():
 async def test_secret_text_is_not_sent():
     container, bot, tables, row = setup_delivery()
     row["text"] = "token=do-not-send"
+    await deliver_next(container, bot)
+    bot.send_message.assert_not_awaited()
+
+
+async def test_signin_notice_uses_recipient_language():
+    container, bot, tables, row = setup_delivery("signin_notice")
+    row.update(app_name="Rooms", device="Laptop", city="Tashkent", country="UZ")
+    tables["user"].find_one.return_value = {"telegram_id": 22, "language": "ru"}
+    await deliver_next(container, bot)
+    text = bot.send_message.await_args.kwargs["text"]
+    assert text == I18N.get_context("ru").get(
+        "signin-notice", app="Rooms", device="Laptop", place="Tashkent, UZ"
+    )
+
+
+async def test_student_who_blocked_the_bot_is_not_messaged():
+    container, bot, tables, row = setup_delivery("signin_notice")
+    tables["user"].find_one.return_value = {"telegram_id": 22, "bot_blocked_at": 1}
     await deliver_next(container, bot)
     bot.send_message.assert_not_awaited()

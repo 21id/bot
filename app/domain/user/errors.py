@@ -13,7 +13,7 @@ class DuplicateUserError(BaseError):
         super().__init__(
             client_message=(
                 "This account is already linked to another 21ID user. "
-                "Contact @megaplov"
+                "Use /help to reach us."
             ),
             support_details=support_details,
         )

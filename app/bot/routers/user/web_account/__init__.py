@@ -1,2 +1,2 @@
 from .router import router as router
-from .handlers import link, test_invite
+from .handlers import link, student, test_invite

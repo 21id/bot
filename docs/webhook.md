@@ -1,4 +1,15 @@
-# Webhook and secret rotation
+# Webhook and administration
+
+A reverse proxy terminates HTTPS and forwards to the bot (`python3 -m app`, port 8080 in
+the image).
+
+| Variable | Value |
+| --- | --- |
+| `WEBHOOK_BASE_URL` | Public HTTPS address; the path is `/telegram/webhook` |
+| `WEBHOOK_SECRET_TOKEN` | 32-256 characters of `A-Za-z0-9_-` |
+| `WEBHOOK_LISTEN_PORT` | Port to listen on |
+| `WEBHOOK_LISTEN_HOST` | Optional, `0.0.0.0` by default |
+| `WEBHOOK_SECRET_TOKEN_PREVIOUS` | Optional, only during rotation |
 
 The bot registers its webhook with Telegram on every start (`set_webhook` with
 `WEBHOOK_BASE_URL` + `/telegram/webhook`, the secret token and the used update
@@ -27,3 +38,10 @@ changing the other. The web-app verification keys (`MINI_KEY`, `WIDGET_KEY`) are
 4. After the restart is healthy, remove `WEBHOOK_SECRET_TOKEN_PREVIOUS` and restart again.
 
 Never put secret values in logs, issues or commits.
+
+## Mass forward
+
+The administrator (`ADMIN_ID`) opens `/admin` in a private chat, chooses **Mass forward**
+and sends the message. The bot shows how many students with linked Telegram will get it
+and sends after **Send to all**; `/cancel` leaves. The report lists delivered,
+unreachable and failed recipients. Only one mass forward runs at a time.

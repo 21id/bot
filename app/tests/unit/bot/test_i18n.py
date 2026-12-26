@@ -146,3 +146,8 @@ def _resolve_data(db, fsm):
 )
 async def test_resolve_locale_precedence(db, fsm, expected):
     assert await _resolver()._resolve_locale(_resolve_data(db, fsm)) == expected
+
+
+@pytest.mark.parametrize("locale", ["en", "ru", "uz", "uz_new", "tg"])
+def test_no_personal_support_handle(locale):
+    assert not [k for k, v in _locales()[locale].items() if "megaplov" in v]

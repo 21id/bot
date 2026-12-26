@@ -11,6 +11,7 @@ from app.bot.routers.chat.community.router import (
     moderation_permission,
     sync_telegram_managers,
 )
+from app.bot.workers import broadcasts, search_notice, student_sync
 from app.domain.chat.chat import Chat
 
 from bson import ObjectId
@@ -51,6 +52,9 @@ async def run(container: Container, bot: Bot) -> None:
         poll_links(container, bot),
         _sync_history(container),
         _sync_managers(container, bot),
+        student_sync.run(container),
+        search_notice.run(container, bot),
+        broadcasts.run(container, bot),
     )
 
 
@@ -312,7 +316,8 @@ async def _refresh(
     user = await container.user_service.get_by_id(str(job["_id"]))
     if not user:
         raise JobRejected("target_unavailable")
-    text, keyboard = await render_id_post(bot, user)
+    i18n = container.i18n_core.get_context(user.language or "en")
+    text, keyboard = await render_id_post(container, bot, user, i18n)
     failed = 0
     async for post in container.communities.id_posts(job["_id"]):
         if not await container.communities.renew("community_id_refresh", job):

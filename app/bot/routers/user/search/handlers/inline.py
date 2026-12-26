@@ -34,12 +34,33 @@ async def inline_query(  # noqa: C901
     if not partial_nickname:
         return
 
-    bot_url = f"https://t.me/{(await bot.get_me()).username}"
-    register_keyboard = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=i18n.get("btn-register-free"), url=bot_url)]
-        ]
-    )
+    bot_username = (await bot.me()).username
+    if not invoke_user or not invoke_user.is_verified:
+        register_keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text=i18n.get("btn-register-free"),
+                        url=f"https://t.me/{bot_username}",
+                    )
+                ]
+            ]
+        )
+        await query.answer(
+            [
+                InlineQueryResultArticle(
+                    id="register",
+                    title=i18n.get("btn-register-free"),
+                    input_message_content=InputTextMessageContent(
+                        message_text=i18n.get("inline-unregistered-hint")
+                    ),
+                    reply_markup=register_keyboard,
+                )
+            ],
+            is_personal=True,
+            cache_time=30,
+        )
+        return
 
     async def build_result(user: User) -> InlineQueryResultArticle:
         """Build inline result for single 21ID user."""
@@ -55,59 +76,24 @@ async def inline_query(  # noqa: C901
             wave=user.wave_name,
         )
 
-        if invoke_user:
-            try:
-                workplace = (
-                    await (
-                        container.s21api_client.get_student_workplace_by_nickname(
-                            user.nickname
-                        )
-                    )
-                )
-            except Exception as e:
-                sentry_sdk.capture_exception(e)
-                workplace = None
-            if workplace:
-                full_description += i18n.get(
-                    "inline-awp-in",
-                    nickname=user.nickname,
-                    cluster=workplace.clusterName,
-                    row=workplace.row,
-                    number=workplace.number,
-                )
-            else:
-                full_description += i18n.get("inline-awp-out", nickname=user.nickname)
-
-            if user.is_verified:
-                full_description += i18n.get("inline-verified")
-            else:
-                full_description += i18n.get("inline-not-verified")
-
-            keyboard = InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [
-                        InlineKeyboardButton(
-                            text=i18n.get("btn-cant-find-telegram"),
-                            callback_data="none",
-                        )
-                    ]
-                ]
+        try:
+            workplace = await container.s21api_client.get_student_workplace_by_nickname(
+                user.nickname
             )
-            if user.telegram_id and user.is_verified:
-                try:
-                    chat_info = await bot.get_chat(user.telegram_id)
-                    if not chat_info.has_private_forwards:
-                        keyboard = student_deeplink_kb.get(
-                            chat_id=user.telegram_id, nickname=user.nickname
-                        )
-                    else:
-                        keyboard = student_deeplink_kb.get(nickname=user.nickname)
-                except Exception as e:
-                    sentry_sdk.capture_exception(e)
-                    keyboard = student_deeplink_kb.get(nickname=user.nickname)
+        except Exception as e:
+            sentry_sdk.capture_exception(e)
+            workplace = None
+        if workplace:
+            full_description += i18n.get(
+                "inline-awp-in",
+                nickname=user.nickname,
+                cluster=workplace.clusterName,
+                row=workplace.row,
+                number=workplace.number,
+            )
         else:
-            full_description += i18n.get("inline-unregistered-hint")
-            keyboard = register_keyboard
+            full_description += i18n.get("inline-awp-out", nickname=user.nickname)
+        full_description += i18n.get("inline-verified")
 
         return InlineQueryResultArticle(
             id=uuid.uuid4().hex,
@@ -116,22 +102,29 @@ async def inline_query(  # noqa: C901
             input_message_content=InputTextMessageContent(
                 message_text=full_description
             ),
-            reply_markup=keyboard,
+            reply_markup=student_deeplink_kb.get(i18n, user.nickname, bot_username),
         )
 
-    # Invited-but-unregistered users are treated as non-existent
-    users = [
+    matches = [
         user
         async for user in container.user_service.search_by_nickname(
             partial_nickname, limit=20
         )
-        if not user.is_invited
+        if user.is_verified
     ]
+    listed = await container.notification_service.searchable_ids(
+        [str(user.id) for user in matches]
+    )
+    users = [user for user in matches if str(user.id) in listed]
     results = list(await asyncio.gather(*(build_result(user) for user in users)))
 
     if len(results) == 0:
-        student = await container.s21api_client.get_student_by_nickname(
-            partial_nickname
+        # A registered student who is not listed yet must not look unregistered
+        exact = await container.user_service.get_by_nickname(partial_nickname)
+        student = (
+            None
+            if exact and exact.is_verified
+            else await container.s21api_client.get_student_by_nickname(partial_nickname)
         )
 
         if not isinstance(student, ParticipantV1DTO):
@@ -162,55 +155,49 @@ async def inline_query(  # noqa: C901
                 wave=student.className,
             )
 
-            if invoke_user:
-                try:
-                    workplace = (
-                        await (
-                            container.s21api_client.get_student_workplace_by_nickname(
-                                student.login
-                            )
+            try:
+                workplace = (
+                    await (
+                        container.s21api_client.get_student_workplace_by_nickname(
+                            student.login
                         )
                     )
-                except Exception as e:
-                    sentry_sdk.capture_exception(e)
-                    workplace = None
-                if workplace:
-                    full_description += i18n.get(
-                        "inline-student-awp-in",
-                        nickname=student.login,
-                        cluster=workplace.clusterName,
-                        row=workplace.row,
-                        number=workplace.number,
-                    )
-                else:
-                    full_description += i18n.get(
-                        "inline-student-awp-out", nickname=student.login
-                    )
-
-                invited_user = await container.user_service.get_by_nickname(
-                    student.login
                 )
-                if invited_user and invited_user.is_invited:
-                    full_description += i18n.get("inline-student-already-invited")
-                    keyboard = None
-                else:
-                    full_description += i18n.get("inline-student-can-invite")
-
-                    keyboard = InlineKeyboardMarkup(
-                        inline_keyboard=[
-                            [
-                                InlineKeyboardButton(
-                                    text=i18n.get("btn-invite", nickname=student.login),
-                                    callback_data=InviteStudent(
-                                        invited_login=student.login,
-                                    ).pack(),
-                                )
-                            ]
-                        ]
-                    )
+            except Exception as e:
+                sentry_sdk.capture_exception(e)
+                workplace = None
+            if workplace:
+                full_description += i18n.get(
+                    "inline-student-awp-in",
+                    nickname=student.login,
+                    cluster=workplace.clusterName,
+                    row=workplace.row,
+                    number=workplace.number,
+                )
             else:
-                full_description += i18n.get("inline-student-unregistered")
-                keyboard = register_keyboard
+                full_description += i18n.get(
+                    "inline-student-awp-out", nickname=student.login
+                )
+
+            invited_user = await container.user_service.get_by_nickname(student.login)
+            if invited_user and invited_user.is_invited:
+                full_description += i18n.get("inline-student-already-invited")
+                keyboard = None
+            else:
+                full_description += i18n.get("inline-student-can-invite")
+
+                keyboard = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [
+                            InlineKeyboardButton(
+                                text=i18n.get("btn-invite", nickname=student.login),
+                                callback_data=InviteStudent(
+                                    invited_login=student.login,
+                                ).pack(),
+                            )
+                        ]
+                    ]
+                )
 
             results = [
                 InlineQueryResultArticle(

@@ -53,7 +53,16 @@ class TerminalLogins:
         digest = scan_digest(token)
         record = await self.records.find_one(
             self._pending({"scan": digest}),
-            {"_id": 0, "name": 1, "domain": 1, "expires_at": 1},
+            {
+                "_id": 0,
+                "name": 1,
+                "domain": 1,
+                "expires_at": 1,
+                "ip": 1,
+                "device": 1,
+                "city": 1,
+                "country": 1,
+            },
         )
         return (record, digest[:32]) if record else None
 

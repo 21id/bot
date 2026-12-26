@@ -13,7 +13,6 @@ def register_sub_routers() -> Router:
 
     router.include_routers(*routers)
 
-    # Also adding all filters
     return register_filters()
 
 
@@ -23,7 +22,6 @@ def register_filters() -> Router:
 
     from aiogram import F
 
-    # Checking if message has been sent in a chat
     is_chat = F.chat.type.in_({"group", "supergroup"})
 
     router.message.filter(is_chat)
