@@ -112,15 +112,17 @@ async def add_warning(
     return count, action, True
 
 
+def _refusal(message: Message) -> str:
+    return "community-post-openly" if message.sender_chat else "community-admin-only"
+
+
 async def _admin_chat(message: Message, bot: Bot, container: Container) -> Chat | None:
     """Return the configured chat when the sender may restrict its members."""
     chat = await container.chat_service.get_by_telegram_id(message.chat.id)
     if not chat or not chat.is_configured or not chat.community_id:
         return None
-    # Anonymous administrators speak as the group itself
-    if message.sender_chat:
-        return chat if message.sender_chat.id == message.chat.id else None
-    if not message.from_user:
+    # A message sent as a chat hides who sent it, so their rights are unknown
+    if message.sender_chat or not message.from_user:
         return None
     member = await bot.get_chat_member(message.chat.id, message.from_user.id)
     if isinstance(member, ChatMemberOwner) or (
@@ -164,7 +166,7 @@ async def warning_command(  # noqa: C901
     """Handle /warn, /unwarn, /warns and /resetwarns for administrators."""
     chat = await _admin_chat(message, bot, container)
     if not chat:
-        await message.reply(i18n.get("community-admin-only"))
+        await message.reply(i18n.get(_refusal(message)))
         return
     telegram_id, reason = await _target(message, command.args, container)
     if telegram_id is None:
@@ -253,7 +255,7 @@ async def settings_command(  # noqa: C901
     """Change the chat's warning limit, warning action or join captcha."""
     chat = await _admin_chat(message, bot, container)
     if not chat:
-        await message.reply(i18n.get("community-admin-only"))
+        await message.reply(i18n.get(_refusal(message)))
         return
     args = (command.args or "").lower().split()
     update: dict[str, Any] = {}

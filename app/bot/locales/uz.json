@@ -383,5 +383,7 @@
   "cmd-captcha": "Qoʻshilish tekshiruvi",
   "cmd-newlink": "Filtrli havola yaratish",
   "cmd-links": "Havolalar roʻyxati",
-  "cmd-revokelink": "Havolani bekor qilish"
+  "cmd-revokelink": "Havolani bekor qilish",
+  "community-post-openly": "Anonim yozganda huquqlaringizni tekshirib boʻlmaydi. Buyruqni oʻz nomingizdan yuboring.",
+  "captcha-cooldown": "Tekshiruvdan oʻtilmadi. {minutes} daqiqadan keyin qayta urinib koʻring."
 }

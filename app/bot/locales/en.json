@@ -383,5 +383,7 @@
   "cmd-captcha": "Turn the join check on or off",
   "cmd-newlink": "Create a filtered private link",
   "cmd-links": "List private links",
-  "cmd-revokelink": "Revoke a private link"
+  "cmd-revokelink": "Revoke a private link",
+  "community-post-openly": "Your rights cannot be checked when you post anonymously. Send this command from your own account.",
+  "captcha-cooldown": "The join check was not passed. Try again in {minutes} min."
 }

@@ -88,7 +88,7 @@ def moderation_permission(
         return True
     if action in {"promote", "demote"}:
         return member.can_promote_members is True
-    if action in {"ban", "unban", "mute", "unmute"}:
+    if action in {"warn", "ban", "unban", "mute", "unmute"}:
         return member.can_restrict_members
     return (
         member.can_restrict_members
@@ -97,13 +97,17 @@ def moderation_permission(
     )
 
 
-async def sync_telegram_managers(container: Container, bot: Bot, chat_id: int) -> None:
+async def sync_telegram_managers(  # noqa: C901
+    container: Container, bot: Bot, chat_id: int
+) -> None:
     """Map eligible live Telegram administrators to verified student identities."""
     try:
         administrators = await bot.get_chat_administrators(chat_id)
     except TelegramAPIError:
         return
     student_ids = []
+    restrict_ids = []
+    owner_id = None
     for member in administrators:
         if (
             member.user.is_bot
@@ -114,4 +118,10 @@ async def sync_telegram_managers(container: Container, bot: Bot, chat_id: int) -
         user = await container.user_service.get_by_telegram_id(member.user.id)
         if user and user.is_verified:
             student_ids.append(str(user.id))
-    await container.communities.sync_managers(chat_id, student_ids)
+            if moderation_permission(member, "warn"):
+                restrict_ids.append(str(user.id))
+            if isinstance(member, ChatMemberOwner):
+                owner_id = str(user.id)
+    await container.communities.sync_managers(chat_id, student_ids, restrict_ids)
+    if administrators:
+        await container.communities.sync_owner(chat_id, owner_id)

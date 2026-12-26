@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.bot.routers.chat.community import captcha, warnings
+from app.bot.routers.chat.community import captcha, warnings, worker
+from app.bot.routers.chat.community.router import sync_telegram_managers
 from app.bot.routers.chat.community.join_links import (
     allows_link,
     claim_use,
@@ -18,7 +19,12 @@ from app.infrastructure.mongodb.repositories.chat import ChatRepository
 
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendMessage
-from aiogram.types import ChatMemberMember, User as TelegramUser
+from aiogram.types import (
+    ChatMemberAdministrator,
+    ChatMemberMember,
+    ChatMemberOwner,
+    User as TelegramUser,
+)
 from bson import ObjectId
 
 CHAT_ID = -100500
@@ -137,8 +143,9 @@ async def test_restrict_fallback_unmutes_or_kicks(setup, i18n, correct):
         assert bot.restrict_chat_member.await_count == 2
         bot.ban_chat_member.assert_not_awaited()
     else:
-        bot.ban_chat_member.assert_awaited_once_with(CHAT_ID, 42)
-        bot.unban_chat_member.assert_awaited_once()
+        assert bot.ban_chat_member.await_args.args == (CHAT_ID, 42)
+        assert bot.ban_chat_member.await_args.kwargs["until_date"] > datetime.now(UTC)
+        bot.unban_chat_member.assert_not_awaited()
 
 
 async def test_member_is_not_left_muted_without_a_question(setup, i18n):
@@ -259,3 +266,96 @@ def test_parse_link_rejects_unknown_filters():
     assert parse_link("x type=other") is None
     assert parse_link("x city=TAS") is None
     assert parse_link("type=core") is None
+
+
+def admin(**rights):
+    member = MagicMock(spec=ChatMemberAdministrator)
+    member.user = MagicMock(id=42, is_bot=False)
+    member.can_restrict_members = False
+    member.can_delete_messages = False
+    member.can_promote_members = False
+    for name, value in rights.items():
+        setattr(member, name, value)
+    return member
+
+
+def job(user, action):
+    return {
+        "community_id": "synthetic",
+        "actor_id": str(user.id),
+        "action": action,
+    }
+
+
+async def test_delete_only_admin_cannot_warn(setup):
+    container, bot, _, user = setup
+    bot.get_chat_member.return_value = admin(can_delete_messages=True)
+    with pytest.raises(worker.JobRejected, match="manager_required"):
+        await worker._authorized_chat(container, bot, job(user, "warn"), "warn")
+
+
+async def test_former_owner_loses_control(setup):
+    container, bot, _, user = setup
+    chats = container.mongo.chat()
+    await chats.update_one({}, {"$set": {"owner_id": ObjectId(str(user.id))}})
+    bot.get_chat_member.return_value = admin()
+    with pytest.raises(worker.JobRejected, match="manager_required"):
+        await worker._authorized_chat(container, bot, job(user, "ban"), "ban")
+    creator = MagicMock(spec=ChatMemberOwner)
+    creator.user = MagicMock(id=777, is_bot=False)
+    bot.get_chat_administrators.return_value = [creator]
+    await sync_telegram_managers(container, bot, CHAT_ID)
+    assert (await chats.find_one({}))["owner_id"] is None
+
+
+async def test_anonymous_admin_cannot_change_warnings(setup, i18n):
+    container, bot, _, _ = setup
+    message = MagicMock()
+    message.chat.id = message.sender_chat.id = CHAT_ID
+    message.reply = AsyncMock()
+    command = MagicMock(command="captcha", args="off")
+    await warnings.settings_command(message, command, bot, container, i18n)
+    message.reply.assert_awaited_once_with(i18n.get("community-post-openly"))
+    assert (await container.mongo.chat().find_one({}))["moderation"]["captcha"]
+
+
+@pytest.mark.parametrize("correct", [True, False])
+async def test_challenge_never_undoes_an_admin_ban(setup, i18n, correct):
+    container, bot, chat, _ = setup
+    await captcha.challenge_member(container, bot, chat, 42, i18n)
+    bot.get_chat_member.return_value = MagicMock(status="kicked")
+    await press(container, bot, i18n, correct=correct)
+    assert bot.restrict_chat_member.await_count == 1
+    bot.ban_chat_member.assert_not_awaited()
+    bot.unban_chat_member.assert_not_awaited()
+
+
+async def test_failed_captcha_cools_down_longer_each_time(setup, i18n):
+    container, bot, chat, _ = setup
+    waits = []
+    for _ in range(2):
+        await captcha.challenge_request(container, bot, chat, 42, 4242, i18n)
+        await press(container, bot, i18n, correct=False)
+        waits.append(await captcha.cooldown(container, CHAT_ID, 42))
+        bot.decline_chat_join_request.reset_mock()
+        await captcha.challenge_request(container, bot, chat, 42, 4242, i18n)
+        bot.decline_chat_join_request.assert_awaited_once()
+        assert await pending(container) is None
+        await container.redis.delete(f"community-captcha-wait:{CHAT_ID}:42")
+    assert waits[1] > waits[0]
+
+
+async def test_blocked_bot_still_records_web_warning(setup):
+    container, bot, chat, user = setup
+    bot.send_message.side_effect = TelegramForbiddenError(
+        SendMessage(chat_id=42, text="x"), "blocked"
+    )
+    await worker._warn(
+        container, bot, chat, "member", user, {"actor_id": str(ObjectId())}
+    )
+    assert await container.mongo.db["community_warnings"].count_documents({}) == 1
+
+
+@pytest.mark.parametrize("args", ["x wave=,", "x campus=,", "x nick=@"])
+def test_emptied_filter_is_rejected(args):
+    assert parse_link(args) is None

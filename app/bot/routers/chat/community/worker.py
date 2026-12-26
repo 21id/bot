@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any, Awaitable, Callable
 
@@ -21,7 +22,12 @@ from bson import ObjectId
 
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus, ParseMode
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.types import ChatMemberAdministrator, ChatMemberOwner, ChatPermissions
 
 ADMIN_PERMISSIONS = {
@@ -135,7 +141,8 @@ async def _authorized_chat(  # noqa: C901
     actor = await container.user_service.get_by_id(actor_id)
     if not actor or not actor.is_verified:
         raise JobRejected("manager_required")
-    if actor_id in {str(chat.owner_id), *(str(uid) for uid in chat.manager_ids)}:
+    # Ownership can move in Telegram, so it is only ever taken from a live check
+    if actor_id in {str(uid) for uid in chat.manager_ids}:
         return chat
     if actor.telegram_id is not None:
         member = await bot.get_chat_member(chat.chat_id, actor.telegram_id)
@@ -196,15 +203,6 @@ async def _warn(
         f"rl:community-warn:{chat.chat_id}:{user.telegram_id}", 1, nx=True, ex=60
     ):
         raise JobRejected("rate_limited")
-    i18n = container.i18n_core.get_context(user.language or "en")
-    await bot.send_message(
-        user.telegram_id,
-        i18n.get(
-            "community-warn",
-            title=chat.title or "-",
-            reason=job.get("reason") or "—",
-        ),
-    )
     _, _, applied = await add_warning(
         container,
         bot,
@@ -214,6 +212,17 @@ async def _warn(
         None,
         job.get("reason") or "",
     )
+    i18n = container.i18n_core.get_context(user.language or "en")
+    # Blocking the bot must not avoid the warning
+    with suppress(TelegramForbiddenError):
+        await bot.send_message(
+            user.telegram_id,
+            i18n.get(
+                "community-warn",
+                title=chat.title or "-",
+                reason=job.get("reason") or "—",
+            ),
+        )
     if not applied:
         raise JobRejected("telegram_rejected")
 

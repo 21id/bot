@@ -161,11 +161,27 @@ class CommunityRepository:
         )
         return True
 
-    async def sync_managers(self, chat_id: int, user_ids: list[str]) -> None:
+    async def sync_managers(
+        self, chat_id: int, user_ids: list[str], restrict_ids: list[str] | None = None
+    ) -> None:
         """Replace Telegram-derived managers and preserve manual grants."""
         await self.db["chat"].update_one(
             {"chat_id": chat_id, "is_configured": {"$ne": False}},
-            {"$set": {"telegram_manager_ids": [ObjectId(uid) for uid in user_ids]}},
+            {
+                "$set": {
+                    "telegram_manager_ids": [ObjectId(uid) for uid in user_ids],
+                    "telegram_restrict_ids": [
+                        ObjectId(uid) for uid in restrict_ids or []
+                    ],
+                }
+            },
+        )
+
+    async def sync_owner(self, chat_id: int, owner_id: str | None) -> None:
+        """Follow Telegram ownership; never claims a group nobody attached."""
+        await self.db["chat"].update_one(
+            {"chat_id": chat_id, "owner_id": {"$ne": None}},
+            {"$set": {"owner_id": ObjectId(owner_id) if owner_id else None}},
         )
 
     async def set_bot_status(self, chat_id: int, active: bool) -> None:
@@ -173,6 +189,7 @@ class CommunityRepository:
         update: dict[str, Any] = {"telegram_active": active}
         if not active:
             update["telegram_manager_ids"] = []
+            update["telegram_restrict_ids"] = []
         await self.db["chat"].update_one({"chat_id": chat_id}, {"$set": update})
 
     async def set_announcement_consent(

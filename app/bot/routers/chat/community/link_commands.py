@@ -42,11 +42,14 @@ def parse_link(args: str) -> dict[str, Any] | None:  # noqa: C901
         elif key in RULE_KEYS and value:
             values = [v for v in value.split(",") if v]
             if key == "nick":
-                values = [v.lower().lstrip("@") for v in values]
+                values = [v.lower().lstrip("@") for v in values if v.lstrip("@")]
             elif key == "type" and not set(values) <= {"core", "intensive"}:
                 return None
             elif key == "campus":
                 values = [v.upper() for v in values]
+            # An emptied filter would admit everyone
+            if not values:
+                return None
             rules[RULE_KEYS[key]] = values
         elif key in NUMBERS and value.isdigit() and 1 <= int(value) <= NUMBERS[key]:
             numbers[key] = int(value)

@@ -2,6 +2,7 @@
 
 import asyncio
 import secrets
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -35,6 +36,40 @@ CALLBACK = "cp:"
 
 def _code() -> str:
     return "".join(secrets.choice(ALPHABET) for _ in range(4))
+
+
+async def cooldown(container: Container, chat_id: int, telegram_id: int) -> int:
+    """Seconds before this account may try this chat's captcha again."""
+    return max(
+        0, await container.redis.ttl(f"community-captcha-wait:{chat_id}:{telegram_id}")
+    )
+
+
+async def _penalise(container: Container, doc: dict[str, Any]) -> int:
+    """Count a failed challenge once; each failure waits five times longer."""
+    if doc.get("wait"):
+        return int(doc["wait"])
+    who = f"{doc['chat_id']}:{doc['telegram_id']}"
+    failures = await container.redis.incr(f"community-captcha-fails:{who}")
+    await container.redis.expire(f"community-captcha-fails:{who}", 7 * 86400)
+    wait = min(60 * 5 ** min(failures - 1, 5), 86400)
+    await container.redis.set(f"community-captcha-wait:{who}", 1, ex=wait)
+    await container.mongo.db["community_captcha"].update_one(
+        {"_id": doc["_id"]}, {"$set": {"wait": wait}}
+    )
+    return wait
+
+
+async def _gone(bot: Bot, chat_id: int, telegram_id: int) -> str | None:
+    """Status of someone an administrator banned or who has left, else None."""
+    status = (await bot.get_chat_member(chat_id, telegram_id)).status
+    return status if status in ("kicked", "left") else None
+
+
+async def _ban_for(bot: Bot, chat_id: int, telegram_id: int, seconds: int) -> None:
+    # Telegram treats a ban under 30 seconds as permanent
+    until = datetime.now(UTC) + timedelta(seconds=max(seconds, 60))
+    await bot.ban_chat_member(chat_id, telegram_id, until_date=until)
 
 
 async def kick(bot: Bot, chat_id: int, telegram_id: int) -> None:
@@ -117,6 +152,14 @@ async def challenge_request(
     i18n: I18nContext,
 ) -> bool:
     """Ask before approving a join request. False when the DM cannot be sent."""
+    wait = await cooldown(container, chat.chat_id, telegram_id)
+    if wait:
+        await bot.decline_chat_join_request(chat.chat_id, telegram_id)
+        with suppress(TelegramAPIError):
+            await bot.send_message(
+                user_chat_id, i18n.get("captcha-cooldown", minutes=-(-wait // 60))
+            )
+        return True
     doc = await _open(container, chat, telegram_id, "request")
     if await _send(container, bot, doc, i18n, user_chat_id):
         return True
@@ -132,6 +175,11 @@ async def challenge_member(
     A member is never left muted without a way to answer.
     """
     if await container.redis.get(passed_key(chat.chat_id, telegram_id)):
+        return
+    wait = await cooldown(container, chat.chat_id, telegram_id)
+    if wait:
+        with suppress(TelegramAPIError):
+            await _ban_for(bot, chat.chat_id, telegram_id, wait)
         return
     muted = ChatPermissions.model_validate(
         {field: False for field in ChatPermissions.model_fields}
@@ -228,13 +276,19 @@ async def answer(
     return "captcha-passed" if admitted else "captcha-not-eligible"
 
 
-async def settle(
+async def settle(  # noqa: C901
     container: Container, bot: Bot, doc: dict[str, Any], i18n: I18nContext
 ) -> bool:
     """Apply a decided challenge. Unfinished ones stay stored and are retried."""
     passed = doc.get("outcome") == "pass"
     chat_id, telegram_id = doc["chat_id"], doc["telegram_id"]
     admitted = passed
+    wait = 0
+    if passed:
+        who = f"{chat_id}:{telegram_id}"
+        await container.redis.delete(f"community-captcha-fails:{who}")
+    else:
+        wait = await _penalise(container, doc)
     try:
         if doc["kind"] == "request":
             admitted = passed and await _approve(container, bot, chat_id, telegram_id)
@@ -242,9 +296,11 @@ async def settle(
                 await bot.decline_chat_join_request(chat_id, telegram_id)
         elif passed:
             await mark_passed(container, chat_id, telegram_id)
-            await _unmute(bot, chat_id, telegram_id)
-        else:
-            await kick(bot, chat_id, telegram_id)
+            # Lifting restrictions must not lift an administrator's ban
+            if await _gone(bot, chat_id, telegram_id) != "kicked":
+                await _unmute(bot, chat_id, telegram_id)
+        elif not await _gone(bot, chat_id, telegram_id):
+            await _ban_for(bot, chat_id, telegram_id, wait)
     except TelegramBadRequest, TelegramForbiddenError:
         # The request or member is gone, or the bot lost its rights
         sentry_sdk.add_breadcrumb(message="captcha outcome refused", level="warning")
