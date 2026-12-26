@@ -24,9 +24,6 @@ STUDENT = {
     "login": "jdoe",
     "className": "24_03_TAS",
     "parallelName": "Core program",
-    "expValue": 100,
-    "level": 1,
-    "expToNextLevel": 300,
     "status": "ACTIVE",
     "campus": {"id": "c-uuid", "shortName": "TAS"},
 }
