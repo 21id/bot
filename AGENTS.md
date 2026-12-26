@@ -149,3 +149,11 @@ Keep `CHANGELOG.md` `[Unreleased]` updated. See [CONTRIBUTING.md](CONTRIBUTING.m
 - Nicknames: ASCII letters only, 1–8 chars; workstation location is not sensitive.
 - Branches: work on `develop`; `main` is releases. **Do not commit or push unless the
   maintainer asks** — leave changes for review.
+
+## Brand
+
+Brand: any logo, colour or font (images, cards, messages) follows `../brand/BRAND.md`. In running text write "21ID".
+
+## Security (check before finishing)
+
+Read the checklist at the top of `../brand/security/RULES.md` and confirm your change meets it, then run `bash ../brand/security/check.sh .`. Name any rule you could not meet in your report.
