@@ -9,7 +9,10 @@ from app.domain.chat.chat import Chat
 def _chats(count):
     return [
         Chat(
-            chat_id=-i, community_id=f"id-{i:02}", title=f"Club {i:02}", is_public=True
+            chat_id=-i,
+            community_id=f"id-{i:02}",
+            title=f"Club {i:02}",
+            visibility="public",
         )
         for i in range(count)
     ]
@@ -48,7 +51,7 @@ def test_last_page_and_back_keeps_it(i18n):
 
     assert [(v.id, v.page) for v in _views(markup)] == [("id-16", 2)]
     assert _pages(markup) == {"◀️": 1}
-    back = communities_list_kb.details(i18n, chats[16], 2, False)
+    back = communities_list_kb.details(i18n, None, 2, False)
     assert CommunitiesPage.unpack(_buttons(back)[-1].callback_data).page == 2
 
 
@@ -66,18 +69,18 @@ def test_stale_page_shows_the_last_one(i18n):
 
 
 async def test_stale_search_button_shows_sorted_full_list(i18n):
-    async def public():
+    async def visible(user_id, everything):
         for chat in reversed(_chats(3)):
             yield chat
 
     container = MagicMock()
-    container.chat_service.get_all_public = public
+    container.chat_service.get_visible = visible
     state = AsyncMock()
     state.get_value.return_value = None
     callback = AsyncMock()
 
     await handlers.communities_page(
-        callback, CommunitiesPage(page=4, search=True), container, state, i18n
+        callback, CommunitiesPage(page=4, search=True), container, state, i18n, None
     )
 
     markup = callback.message.edit_text.await_args.kwargs["reply_markup"]

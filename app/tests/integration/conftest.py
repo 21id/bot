@@ -1,7 +1,9 @@
+import os
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bootstrap import Container
+from app.domain.chat.service import ChatService
 from app.domain.mass_invite.service import MassInviteService
 from app.domain.notification.service import NotificationService
 from app.infrastructure.auth_channel.channel import AuthChannel
@@ -9,6 +11,7 @@ from app.domain.user.service import UserService
 from app.domain.verification.service import VerificationService
 from app.infrastructure.mongodb import migrations
 from app.infrastructure.mongodb.client import MongoClient
+from app.infrastructure.mongodb.repositories.chat import ChatRepository
 from app.infrastructure.mongodb.repositories.mass_invite import MassInviteRepository
 from app.infrastructure.mongodb.repositories.notification import NotificationRepository
 from app.infrastructure.mongodb.repositories.user import UserRepository
@@ -20,6 +23,8 @@ from app.infrastructure.web_accounts import WebAccounts
 
 import pytest
 from redis.asyncio import Redis
+
+from .telegram import Telegram
 
 
 def _docker_available() -> bool:
@@ -40,7 +45,12 @@ def docker_available() -> None:
 
 
 @pytest.fixture(scope="session")
-def mongo_url(docker_available):
+def mongo_url(request):
+    """TEST_MONGO_URL points at a running throwaway Mongo; else start one."""
+    if url := os.environ.get("TEST_MONGO_URL"):
+        yield url
+        return
+    request.getfixturevalue("docker_available")
     from testcontainers.mongodb import MongoDbContainer
 
     with MongoDbContainer("mongo:7") as container:
@@ -48,7 +58,13 @@ def mongo_url(docker_available):
 
 
 @pytest.fixture(scope="session")
-def redis_address(docker_available):
+def redis_address(request):
+    """TEST_REDIS_ADDRESS (host:port) of a throwaway Redis; else start one."""
+    if address := os.environ.get("TEST_REDIS_ADDRESS"):
+        host, port = address.rsplit(":", 1)
+        yield host, int(port)
+        return
+    request.getfixturevalue("docker_available")
     from testcontainers.redis import RedisContainer
 
     with RedisContainer("redis:7") as container:
@@ -129,3 +145,13 @@ def container(
         admin_id=999,
         i18n_core=i18n_core,
     )
+
+
+@pytest.fixture
+def telegram(container, migrated_mongo):
+    """The real router tree on real storage, with a recording Bot API."""
+    container.chat_service = ChatService(
+        repo=ChatRepository(client=migrated_mongo),
+        user_service=container.user_service,
+    )
+    return Telegram(container)
