@@ -29,6 +29,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Owner-created mass-invite links with school email verification and optional welcome messages.
 - Community UUIDs on student profiles, automatic group discovery when the bot joins, and private chat administration at `/admin`.
 - Notification request history and temporary sending or receiving restrictions through `/notification_pause`.
+- Communities are public or private: the list also shows students the private ones (🔒) they are in or run, and a private Telegram link is shown only to members, the owner and managers.
+- App messages are on unless the student turns them off; an earlier off is kept.
 - A 21ID Web button in the main menu.
 - Student web onboarding with school email verification and optional Telegram linking.
 - Telegram invitations to test student apps, with accept and decline buttons.
@@ -38,6 +40,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - ID cards and search results show one "Open student profile" button and no longer link the Telegram account. Buttons on older messages keep working and also send the finder the student's profile.
 - Shorter texts in all five languages, in the recipient's language; support goes through `/help` instead of a personal account.
 - A join is welcomed once, in the student's language.
+- `/set_join_link` accepts only `https://t.me/` usernames and invites, and refuses an invite for a public community.
 - The bot receives Telegram updates through a webhook instead of long polling. It requires `WEBHOOK_BASE_URL` (HTTPS), `WEBHOOK_SECRET_TOKEN` and `WEBHOOK_LISTEN_PORT`; the webhook is re-registered on every start. See `docs/webhook.md`.
 
 ### Fixed

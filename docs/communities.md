@@ -21,10 +21,25 @@ For group administrators:
 | `/list_settings` | Show the settings |
 | `/manual_mention nickname` | Post a student's ID card |
 | `/set_id_topic` | Send ID cards to the topic where it is run |
-| `/set_join_link URL` | Set the invitation link |
+| `/set_join_link URL` | Set the Telegram link ([rules](#visibility-and-the-telegram-link)) |
 | `/allow_core yes` or `no`, `/allow_intensive yes` or `no` | Admit or refuse a track |
 | `/set_title`, `/set_description`, `/set_join_desc` | Set the title, listing description and welcome message |
 | `/disable_description`, `/disable_join_desc` | Clear them |
+
+## Visibility and the Telegram link
+
+A community is `public` or `private`; one without `visibility` is private. The owner or a
+portal operator changes it in the portal.
+
+The bot's **Communities** list shows the public communities to everyone. A verified
+student also sees the private ones (🔒) they are a member of, own or manage. The bot
+administrator sees all of them. A community's card carries its Telegram link for everyone
+when public, and only for members, the owner and managers when private.
+
+`/set_join_link` accepts `https://t.me/<username>` or an invite
+(`https://t.me/+<INVITE>` or `https://t.me/joinchat/<INVITE>`). A public community
+accepts only the username form, so that an invite is not published by mistake. Anyone
+who gets an invite can join; a portal join link checks each student.
 
 ## Join links managed in the portal
 
