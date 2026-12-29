@@ -12,6 +12,7 @@ from app.bot.routers.user.menu.keyboard import communities_list as communities_l
 from app.bot.routers.user.menu.router import router
 from app.bot.routers.user.menu.states import CommunityStates
 from app.domain.chat.chat import Chat
+from app.domain.user.user import User
 
 from aiogram import F
 from aiogram.exceptions import TelegramBadRequest
@@ -22,11 +23,22 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 QUERY_LIMIT = 80
 
 
-async def _communities(container: Container, query: str = "") -> list[Chat]:
-    """Public communities matching every word of the query, sorted by title."""
+def _viewer(
+    event: CallbackQuery | Message, container: Container, db_user: User | None
+) -> tuple[str | None, bool]:
+    """The verified student's id, and whether this is the bot administrator."""
+    user_id = str(db_user.id) if db_user and db_user.is_verified else None
+    admin = event.from_user is not None and event.from_user.id == container.admin_id
+    return user_id, admin
+
+
+async def _communities(
+    container: Container, viewer: tuple[str | None, bool], query: str = ""
+) -> list[Chat]:
+    """Communities the viewer may find matching every word, sorted by title."""
     words = query.casefold().split()
     chats = []
-    async for chat in container.chat_service.get_all_public():
+    async for chat in container.chat_service.get_visible(*viewer):
         text = f"{chat.title} {chat.description or ''}".casefold()
         if all(word in text for word in words):
             chats.append(chat)
@@ -47,6 +59,7 @@ async def _show_page(
     container: Container,
     state: FSMContext,
     i18n: I18nContext,
+    db_user: User | None,
     page: int = 0,
     search: bool = False,
 ) -> None:
@@ -54,7 +67,8 @@ async def _show_page(
     query = (await state.get_value("community_query")) if search else None
     # The stored query expires: an old search button then shows the full list
     search = bool(query)
-    chats = await _communities(container, query or "")
+    viewer = _viewer(callback, container, db_user)
+    chats = await _communities(container, viewer, query or "")
     if search:
         key = "communities-search-results" if chats else "communities-search-empty"
         text = i18n.get(key, query=query)
@@ -70,10 +84,11 @@ async def communities(
     container: Container,
     state: FSMContext,
     i18n: I18nContext,
+    db_user: User | None,
 ) -> None:
-    """Show the first page of public communities."""
+    """Show the first page of communities."""
     await callback.answer()
-    await _show_page(callback, container, state, i18n)
+    await _show_page(callback, container, state, i18n, db_user)
 
 
 @router.callback_query(CommunitiesPage.filter())
@@ -83,11 +98,18 @@ async def communities_page(
     container: Container,
     state: FSMContext,
     i18n: I18nContext,
+    db_user: User | None,
 ) -> None:
     """Turn the page or come back from a community."""
     await callback.answer()
     await _show_page(
-        callback, container, state, i18n, callback_data.page, callback_data.search
+        callback,
+        container,
+        state,
+        i18n,
+        db_user,
+        callback_data.page,
+        callback_data.search,
     )
 
 
@@ -98,22 +120,35 @@ async def community(
     container: Container,
     state: FSMContext,
     i18n: I18nContext,
+    db_user: User | None,
 ) -> None:
     """Show details of one community."""
     chat = await container.chat_service.get_by_community_id(callback_data.id)
-    if not chat or not chat.is_public or not chat.is_configured:
+    user_id, admin = _viewer(callback, container, db_user)
+    shared = chat is not None and (
+        chat.visibility == "public"
+        or await container.chat_service.is_insider(chat, user_id)
+    )
+    if not chat or not chat.is_configured or not (shared or admin):
         await callback.answer(i18n.get("communities-gone"), show_alert=True)
         await _show_page(
-            callback, container, state, i18n, callback_data.page, callback_data.search
+            callback,
+            container,
+            state,
+            i18n,
+            db_user,
+            callback_data.page,
+            callback_data.search,
         )
         return
 
     await callback.answer()
     text = "\n\n".join(filter(None, (chat.title, chat.description)))
-    if not chat.join_link:
+    link = chat.telegram_link if shared else None
+    if not link:
         text += "\n\n" + i18n.get("communities-no-link")
     keyboard = communities_list_kb.details(
-        i18n, chat, callback_data.page, callback_data.search
+        i18n, link, callback_data.page, callback_data.search
     )
     await _edit(callback, text, keyboard)
 
@@ -136,13 +171,17 @@ async def ask_query(
     F.text & ~F.text.startswith("/"),
 )
 async def search(
-    message: Message, container: Container, state: FSMContext, i18n: I18nContext
+    message: Message,
+    container: Container,
+    state: FSMContext,
+    i18n: I18nContext,
+    db_user: User | None,
 ) -> None:
     """Show communities matching the query."""
     query = message.text.strip()[:QUERY_LIMIT]
     await state.set_state(None)
     await state.update_data(community_query=query)
-    chats = await _communities(container, query)
+    chats = await _communities(container, _viewer(message, container, db_user), query)
     key = "communities-search-results" if chats else "communities-search-empty"
     await message.answer(
         i18n.get(key, query=query),

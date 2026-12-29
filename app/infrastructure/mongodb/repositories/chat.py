@@ -18,6 +18,7 @@ class ChatRepository:
             raise ValueError("MongoDB client is required")
 
         self.collection: AsyncIOMotorCollection[dict[str, Any]] = client.chat()
+        self.memberships = client.db["community_membership"]
 
     def get_all(
         self, offset: int = 0, limit: int = 0
@@ -25,11 +26,42 @@ class ChatRepository:
         """Get all chats."""
         return self.collection.find({}).sort("_id").skip(offset).limit(limit)
 
-    def get_all_public(self) -> AsyncIOMotorCursor[dict[str, Any]]:
-        """Get all public chats."""
-        return self.collection.find(
-            {"is_public": True, "is_configured": {"$ne": False}}
+    async def get_visible(
+        self, user_id: str | None, everything: bool
+    ) -> AsyncIOMotorCursor[dict[str, Any]]:
+        """Get the configured chats a student may find."""
+        query: dict[str, Any] = {"is_configured": {"$ne": False}}
+        if not everything:
+            seen: list[dict[str, Any]] = [{"visibility": "public"}]
+            if user_id is not None:
+                user = ObjectId(user_id)
+                joined = await self.memberships.distinct(
+                    "community_id", {"user_id": user, "is_current": True}
+                )
+                seen.append({"community_id": {"$in": joined}})
+                for field in ("owner_id", "manager_ids", "telegram_manager_ids"):
+                    seen.append({field: user})
+            query["$or"] = seen
+        return self.collection.find(query)
+
+    async def is_member(self, community_id: str, user_id: str) -> bool:
+        """Check for a current membership."""
+        match = {
+            "community_id": community_id,
+            "user_id": ObjectId(user_id),
+            "is_current": True,
+        }
+        return bool(await self.memberships.find_one(match, {"_id": 1}))
+
+    async def set_telegram_link(self, chat_id: int, link: str, invite: bool) -> bool:
+        """Store the link unless an invite would become public."""
+        match: dict[str, Any] = {"chat_id": chat_id}
+        if invite:
+            match["visibility"] = {"$ne": "public"}
+        result = await self.collection.update_one(
+            match, {"$set": {"telegram_link": link}}
         )
+        return result.matched_count == 1
 
     async def get_by_telegram_id(self, telegram_id: int) -> dict[str, Any] | None:
         """Get chat by its Telegram id."""

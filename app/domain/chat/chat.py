@@ -1,9 +1,16 @@
+import re
 from typing import Annotated, Literal, Optional
 
 from app.domain.utils.omit import BaseModel_, OmitIfNone
 from app.domain.utils.object_id import PyObjectId
 
 from pydantic import Field
+
+# The same rules as web21/communities.py: usernames are public, invites are not
+USERNAME_LINK = re.compile(
+    r"https://t\.me/(?!(?i:joinchat)$)[A-Za-z][A-Za-z0-9_]{4,31}"
+)
+INVITE_LINK = re.compile(r"https://t\.me/(?:\+|joinchat/)[A-Za-z0-9_-]{16,64}")
 
 
 class ModerationSettings(BaseModel_):
@@ -46,11 +53,11 @@ class Chat(BaseModel_):
     # Description, which user receives on join request approval
     desc_on_join: Optional[str] = None
 
-    # Join link, which is used in all communities lists
-    join_link: Optional[str] = None
+    # Telegram link; for a private community only its members and staff get it
+    telegram_link: Optional[str] = None
 
-    # Boolean value, which when set to True - marks that chat is a public community
-    is_public: Optional[bool] = False
+    # Public communities are listed for everyone
+    visibility: Literal["public", "private"] = "private"
 
     def allows(self, parallel: str | None) -> bool:
         """Check whether the chat admits students from this track."""

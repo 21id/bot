@@ -26,7 +26,10 @@ def get(
     for chat in chats[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]:
         view = CommunityView(id=str(chat.community_id), page=page, search=search)
         builder.row(
-            InlineKeyboardButton(text=str(chat.title), callback_data=view.pack())
+            InlineKeyboardButton(
+                text=f"{'' if chat.visibility == 'public' else '🔒 '}{chat.title}",
+                callback_data=view.pack(),
+            )
         )
 
     if pages > 1:
@@ -69,17 +72,13 @@ def get(
 
 
 def details(
-    i18n: I18nContext, chat: Chat, page: int, search: bool
+    i18n: I18nContext, link: str | None, page: int, search: bool
 ) -> InlineKeyboardMarkup:
     """Creating inline keyboard for one community."""
     builder = InlineKeyboardBuilder()
 
-    if chat.join_link:
-        builder.row(
-            InlineKeyboardButton(
-                text=i18n.get("btn-community-join"), url=chat.join_link
-            )
-        )
+    if link:
+        builder.row(InlineKeyboardButton(text=i18n.get("btn-community-join"), url=link))
     builder.row(
         InlineKeyboardButton(
             text=i18n.get("btn-back"),

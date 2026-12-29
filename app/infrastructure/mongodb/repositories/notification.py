@@ -233,9 +233,11 @@ class NotificationRepository:
 
     async def set_app_notices(self, user_id: str, enabled: bool) -> None:
         """Store the app notification preference shared with the web."""
-        await self.users.update_one(
-            {"_id": ObjectId(user_id)}, {"$set": {"app_invites_opt_in": enabled}}
-        )
+        values = {"app_messages": enabled}
+        if not enabled:
+            # Read by the previous release, so going back to it keeps this choice
+            values["app_invites_opt_in"] = False
+        await self.users.update_one({"_id": ObjectId(user_id)}, {"$set": values})
 
     async def profile(self, user_id: str) -> Document:
         """Return the web profile, or an empty one."""

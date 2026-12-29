@@ -13,6 +13,7 @@ from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
 from app.bot.routers.user.search import keyboard as peer_kb
 from app.bot.routers.user.registration.keyboards.student_deeplink import WEB_URL
+from app.domain.notification.service import accepts_app_messages
 
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -27,12 +28,16 @@ from pymongo import ReturnDocument
 
 KINDS = (
     "app_notice",
-    "issuance_notice",
+    "card_series",
+    "issuance_notice",  # card_series rows queued by the previous release
     "issuance_paid",
+    "card_order",
     "delegated_message",
     "signin_notice",
     "admin_change",
 )
+# Sent by apps, so the student can turn them off
+APP_KINDS = ("app_notice", "delegated_message")
 # Identity data and sign-in methods an administrator can change
 ADMIN_CHANGES = (
     "name",
@@ -45,8 +50,6 @@ ADMIN_CHANGES = (
     "id_card",
     "face",
 )
-CARDS_URL = "https://app.21id.uz/cards"
-PREVIEW_URL = "https://app.21id.uz/issuance-preview.png"
 SECURITY_URL = f"{WEB_URL}/security"
 # Outbox status -> delegated_messages status
 MESSAGE_STATUS = {
@@ -98,9 +101,7 @@ async def _finish(
 
 
 async def _app_authorized(
-    db: AsyncIOMotorDatabase[dict[str, Any]],
-    row: dict[str, Any],
-    student: dict[str, Any],
+    db: AsyncIOMotorDatabase[dict[str, Any]], row: dict[str, Any]
 ) -> bool:
     app_id, owner, template_id = (
         row.get(key) for key in ("app_id", "owner", "template_id")
@@ -120,41 +121,64 @@ async def _app_authorized(
             "status": "approved",
         }
     )
-    return student.get("app_invites_opt_in") is True and bool(template)
+    return bool(template)
 
 
-def _issuance_notice(
-    row: dict[str, Any], text: str | None, i18n: I18nContext
-) -> tuple[str | None, InlineKeyboardMarkup | None]:
-    payload = row.get("payload")
-    series = row.get("series_id") or (
-        payload.get("series_id") if isinstance(payload, dict) else None
-    )
-    valid_series = isinstance(series, str) and re.fullmatch(
-        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-        series,
-    )
+def _one_line(value: object) -> str | None:
+    """Make typed text plain: no line breaks and no hidden or reordering characters."""
+    text = "".join(c if c.isprintable() else " " for c in str(value or ""))
+    return _safe_text(" ".join(text.split()), 240)
+
+
+async def _card_series(
+    db: AsyncIOMotorDatabase[dict[str, Any]], row: dict[str, Any], i18n: I18nContext
+) -> tuple[str, InlineKeyboardMarkup] | None:
+    """Announce a card series, unless ordering has closed in the meantime."""
+    key = row.get("series_id") or (row.get("payload") or {}).get("series_id")
+    series = await db["web_issuance_series"].find_one({"_id": key})
     if (
-        row.get("url") != CARDS_URL
-        or row.get("preview_url") != PREVIEW_URL
-        or not valid_series
+        not series
+        or series.get("closed_at")
+        or series["details_deadline"] <= datetime.now(UTC)
     ):
-        return None, None
-    if not text:
-        return text, None
-    link = f"https://app.21id.uz/physical?series={series}"
-    text += f"\n{link}\n{i18n.get('issuance-preview', url=PREVIEW_URL)}"
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=i18n.get("btn-open-application"),
-                    web_app=WebAppInfo(url=link),
-                )
-            ]
-        ]
+        return None
+    text = i18n.get("card-series-open", name=_one_line(series["name"]) or "21ID")
+    link = f"{WEB_URL}/physical?series={key}"
+    button = InlineKeyboardButton(
+        text=i18n.get("btn-open-application"), web_app=WebAppInfo(url=link)
     )
-    return text, markup
+    return f"{text}\n{link}", InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
+async def _card_order(
+    db: AsyncIOMotorDatabase[dict[str, Any]], row: dict[str, Any], i18n: I18nContext
+) -> tuple[str, InlineKeyboardMarkup] | None:
+    """Tell a student about their own card order, if it still is in that state."""
+    order = await db["web_card_orders"].find_one(
+        {"_id": row.get("order_id"), "owner": row.get("subject")}
+    )
+    if not order:
+        return None
+    event, status = row.get("event"), order.get("status")
+    if event == "photo_rejected":
+        if status not in ("paid", "bought") or order.get("photo_status") != "rejected":
+            return None
+        # A reason that cannot be sent must not hide the rejection itself
+        reason = _one_line(order.get("photo_reason"))
+        text = (
+            i18n.get("card-photo-rejected", reason=reason)
+            if reason
+            else i18n.get("card-photo-rejected-plain")
+        )
+    elif event == "printed" and status in ("printed", "delivered"):
+        text = i18n.get("card-printed", campus=order.get("pickup_campus") or "-")
+    else:
+        return None
+    link = f"{WEB_URL}/physical?series={order['series_id']}&order={order['_id']}"
+    button = InlineKeyboardButton(
+        text=i18n.get("btn-open-order"), web_app=WebAppInfo(url=link)
+    )
+    return f"{text}\n{link}", InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 async def _paid_notice(
@@ -302,11 +326,15 @@ async def _prepare_delivery(
         return None
     student, recipient, language = found
     i18n = container.i18n_core.get_context(language)
-    content = (
-        _admin_change(row, i18n)
-        if row["kind"] == "admin_change"
-        else await _content(container, row, student, recipient, i18n)
-    )
+    content: tuple[str, InlineKeyboardMarkup | None] | Literal["blocked"] | None
+    if row["kind"] == "admin_change":
+        content = _admin_change(row, i18n)
+    elif row["kind"] in ("card_series", "issuance_notice"):
+        content = await _card_series(container.mongo.db, row, i18n)
+    elif row["kind"] == "card_order":
+        content = await _card_order(container.mongo.db, row, i18n)
+    else:
+        content = await _content(container, row, student, recipient, i18n)
     if content is None or content == "blocked":
         return content
     return recipient, *content
@@ -325,10 +353,8 @@ async def _content(
     text = _safe_text(row.get("text"))
     markup = None
     if kind == "app_notice":
-        if not await _app_authorized(db, row, student):
+        if not await _app_authorized(db, row):
             return None
-    elif kind == "issuance_notice":
-        text, markup = _issuance_notice(row, text, i18n)
     elif kind == "issuance_paid":
         text = await _paid_notice(db, row, recipient, i18n)
     elif kind == "signin_notice":
@@ -429,4 +455,12 @@ async def deliver_next(container: Container, bot: Bot) -> None:
             available_at=now + timedelta(seconds=20),
         )
         return
+    # Read last: the student may have turned app messages off a moment ago
+    if row["kind"] in APP_KINDS:
+        student = await db["user"].find_one(
+            {"_id": row["subject"]}, {"app_messages": 1, "app_invites_opt_in": 1}
+        )
+        if not student or not accepts_app_messages(student):
+            await _finish(db, row, claim, "suppressed", message_status="blocked")
+            return
     await _send_delivery(container, bot, row, claim, recipient, text, markup)

@@ -44,6 +44,15 @@ def _shared(profile: dict[str, Any], kind: ContactKind) -> bool:
     return sharing.get(kind, default) == "students"
 
 
+def accepts_app_messages(user: dict[str, Any]) -> bool:
+    """Messages from apps are on unless the student turned them off.
+
+    The same rule as web21/app_notifications.py. `app_invites_opt_in` is the older
+    switch: only students wrote it, so its "off" still counts.
+    """
+    return user.get("app_messages", user.get("app_invites_opt_in")) is not False
+
+
 class NotificationService:
     """Peer notifications and the rules that protect their recipients."""
 
@@ -120,9 +129,9 @@ class NotificationService:
         await self.repo.set_sharing(user_id, kind, "students" if shared else "nobody")
 
     async def app_notices(self, user_id: str) -> bool:
-        """Return whether apps may send this student notices."""
+        """Return whether apps may message this student."""
         user = await self.repo.user(user_id)
-        return bool(user and user.get("app_invites_opt_in"))
+        return bool(user and accepts_app_messages(user))
 
     async def set_app_notices(self, user_id: str, enabled: bool) -> None:
         """Store the app notification preference."""

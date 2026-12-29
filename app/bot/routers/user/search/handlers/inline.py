@@ -148,9 +148,11 @@ async def inline_query(  # noqa: C901
             )
 
             try:
-                workplace = await (
-                    container.s21api_client.get_student_workplace_by_nickname(
-                        student.login
+                workplace = (
+                    await (
+                        container.s21api_client.get_student_workplace_by_nickname(
+                            student.login
+                        )
                     )
                 )
             except Exception as e:

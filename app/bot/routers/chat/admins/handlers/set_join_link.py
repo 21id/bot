@@ -14,7 +14,7 @@ async def set_join_link(
     i18n: I18nContext,
 ) -> None:
     """Setting join link in chat settings."""
-    join_link: str = command.args
+    join_link: str = (command.args or "").strip()
 
     if not join_link:
         text = i18n.get("chat-admin-join-link-usage")
@@ -22,7 +22,11 @@ async def set_join_link(
 
         return
 
-    await container.chat_service.set_join_link(message.chat.id, join_link)
+    result = await container.chat_service.set_telegram_link(message.chat.id, join_link)
+    key = {
+        "set": "chat-admin-join-link-set",
+        "invalid": "chat-admin-join-link-usage",
+        "private": "chat-admin-join-link-private",
+    }[result]
 
-    text = i18n.get("chat-admin-join-link-set", link=join_link)
-    await message.reply(text)
+    await message.reply(i18n.get(key, link=join_link))
