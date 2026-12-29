@@ -77,7 +77,7 @@ Feature folder pattern under `routers/`: `router.py` (+ `register_filters()`),
 ## Commands
 
 ```bash
-pip install -r requirements-dev.txt
+uv sync --locked
 python -m app                                       # needs env vars, see materials/.env.sample
 docker compose -f docker-compose.dev.yml up -d      # Bugsink + Mongo + Redis for dev
 scripts/test.sh                                     # all tests
@@ -90,8 +90,8 @@ Other scripts: `scripts/dev.sh` (loads `dev.env`, starts compose, runs the bot),
 `scripts/test.prod.sh` (runs with `prod.env`), `scripts/build.sh` (interactive
 podman/docker image build; the maintainer edits it by hand — do not touch).
 
-Python 3.14, mypy strict (`mypy.ini`). No uv: dependencies are pinned in
-`requirements*.txt`.
+Python 3.14, mypy strict (`mypy.ini`). Dependencies are pinned in
+`pyproject.toml` and locked with hashes in `uv.lock` (`uv lock` after a change).
 
 Required env vars are listed in `materials/.env.sample` (`BOTAPI_TOKEN`,
 `ADMIN_ID`, `MONGO_*`, `REDIS_*`, `S21API_*`, `SMTP_*`, `TEMPLATES_BASEDIR`,

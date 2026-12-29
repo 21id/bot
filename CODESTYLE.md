@@ -7,7 +7,7 @@ kind of file) and copy its shape. The smallest diff that solves the task wins.
 
 - Python 3.14, **Black** (line length **88**), **flake8** (`.flake8`: annotations,
   Google docstrings, bugbear, return, complexity), **mypy** (`mypy.ini`, strict).
-- Install dev tools with `pip install -r requirements-dev.txt`.
+- Install dev tools with `uv sync --locked`.
 - Every `def` has type hints; void handlers return `-> None` explicitly.
 - Google-style docstring on every public function/class — one line is fine
   (`"""Handling chat joins."""`).
