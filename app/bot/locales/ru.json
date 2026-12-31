@@ -432,6 +432,7 @@
   "btn-moderation-reject": "❌ Отклонить",
   "moderation-approved": "✅ Одобрено",
   "moderation-rejected": "❌ Отклонено",
+  "moderation-changed": "✏️ Текст изменился, смотрите новое сообщение.",
   "moderation-already-decided": "ℹ️ Решение по этому сообщению уже принято.",
   "moderation-author-approved": "✅ Ваше сообщение в {app} одобрено и будет доставлено.",
   "moderation-author-tree": "✅ Ваше сообщение в {app} одобрено. Оно уже на ёлке.",

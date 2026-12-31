@@ -432,6 +432,7 @@
   "btn-moderation-reject": "❌ Рад кардан",
   "moderation-approved": "✅ Тасдиқ шуд",
   "moderation-rejected": "❌ Рад шуд",
+  "moderation-changed": "✏️ Матн тағйир ёфт, паёми навро бинед.",
   "moderation-already-decided": "ℹ️ Оид ба ин паём аллакай қарор қабул шудааст.",
   "moderation-author-approved": "✅ Паёми шумо дар {app} тасдиқ шуд ва расонида мешавад.",
   "moderation-author-tree": "✅ Паёми шумо дар {app} тасдиқ шуд. Он акнун дар арча аст.",

@@ -14,7 +14,7 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
-from app.bot.routers.user.moderation.callback import ModerationDecision
+from app.bot.routers.user.moderation.callback import RevisionDecision
 from app.bot.routers.user.registration.keyboards.student_deeplink import WEB_URL
 from app.bot.workers import broadcasts
 from app.domain.mass_forward.delivery import SEND_INTERVAL
@@ -157,7 +157,18 @@ async def prompt_next(container: Container, bot: Bot) -> bool:
     message = await messages.find_one_and_update(
         {
             "status": "pending",
-            "prompted_at": None,
+            # Never shown, or edited on the web since it was
+            "$or": [
+                {"prompted_at": None},
+                {
+                    "$expr": {
+                        "$ne": [
+                            {"$ifNull": ["$revision", 0]},
+                            {"$ifNull": ["$prompted_revision", 0]},
+                        ]
+                    }
+                },
+            ],
             "prompt_claimed_at": {"$not": {"$gt": now - STALE}},
         },
         {"$set": {"prompt_claimed_at": now}},
@@ -168,12 +179,13 @@ async def prompt_next(container: Container, bot: Bot) -> bool:
         return False
     admin = await container.mongo.db["user"].find_one({"telegram_id": moderator})
     i18n = _context(container, admin)
+    revision = message.get("revision", 0)
     buttons = [
         InlineKeyboardButton(
             text=i18n.get(f"btn-moderation-{name}"),
             style=style,
-            callback_data=ModerationDecision(
-                message_id=message["_id"], decision=decision
+            callback_data=RevisionDecision(
+                message_id=message["_id"], decision=decision, revision=revision
             ).pack(),
         )
         for name, decision, style in DECISIONS
@@ -194,7 +206,15 @@ async def prompt_next(container: Container, bot: Bot) -> bool:
         )
         return False
     await messages.update_one(
-        {"_id": message["_id"]}, {"$set": {"prompted_at": datetime.now(UTC)}}
+        {"_id": message["_id"]},
+        {
+            "$set": {
+                "prompted_at": datetime.now(UTC),
+                "prompted_revision": revision,
+            },
+            # An edit made a moment from now is shown at once
+            "$unset": {"prompt_claimed_at": ""},
+        },
     )
     return True
 
@@ -203,7 +223,12 @@ async def notify_next(container: Container, bot: Bot) -> bool:  # noqa: C901
     """Tell one author what was decided, at most once."""
     messages = container.mongo.db["moderated_messages"]
     message = await messages.find_one_and_update(
-        {"decided_at": {"$ne": None}, "author_notified_at": None},
+        {
+            "decided_at": {"$ne": None},
+            "author_notified_at": None,
+            # Taken down on the web: there is nothing left to announce
+            "status": {"$ne": "removed"},
+        },
         {"$set": {"author_notified_at": datetime.now(UTC)}},
         sort=[("decided_at", 1)],
     )
