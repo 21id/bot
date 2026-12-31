@@ -22,7 +22,7 @@ from pymongo import ReturnDocument
 def matches_rules(rules: dict[str, Any], user: User, tribe: str | None = None) -> bool:
     """Require every populated criterion, accepting any value within it."""
     values = {
-        "campuses": user.campus.short_name,
+        "campuses": user.campus.short_name if user.campus else None,
         "tribes": tribe,
         "waves": user.wave_name,
         "student_ids": user.id,
@@ -134,7 +134,7 @@ async def allows_link(
         return False
     rules = policy.get("rules", {})
     tribe = None
-    if rules.get("tribes"):
+    if rules.get("tribes") and user.campus:
         membership = await container.mongo.db["web_school_tribe_memberships"].find_one(
             {
                 "_id": ObjectId(str(user.id)),

@@ -55,8 +55,11 @@ async def decide(
     await callback.answer(outcome)
     if isinstance(callback.message, Message):
         try:
-            await callback.message.edit_text(
-                f"{callback.message.html_text}\n\n{outcome}", parse_mode="HTML"
-            )
+            text = f"{callback.message.html_text}\n\n{outcome}"
+            # A card with an image carries its text as the photo's caption
+            if callback.message.photo:
+                await callback.message.edit_caption(caption=text, parse_mode="HTML")
+            else:
+                await callback.message.edit_text(text, parse_mode="HTML")
         except TelegramAPIError as e:
             sentry_sdk.capture_exception(e)

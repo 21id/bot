@@ -30,20 +30,24 @@ async def student_card(
     private: bool,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Describe a searched student with the actions available on them."""
-    campus = student.campus.short_name if student.campus else "-"
-    track = "core" if student.parallel == "Core program" else "intensive"
-    lines = [
-        i18n.get(
-            "find-result",
-            nickname=student.nickname,
-            campus=campus,
-            wave=student.wave_name or "-",
-            track=i18n.get(f"track-{track}"),
-        )
-    ]
-    tribe = await container.notification_service.tribe(str(student.id), campus)
-    if tribe:
-        lines.append(i18n.get("find-tribe", tribe=tribe))
+    if student.is_staff:
+        role = i18n.get(f"staff-{student.account_type}")
+        lines = [i18n.get("find-staff", nickname=student.nickname, role=role)]
+    else:
+        campus = student.campus.short_name if student.campus else "-"
+        track = "core" if student.parallel == "Core program" else "intensive"
+        lines = [
+            i18n.get(
+                "find-result",
+                nickname=student.nickname,
+                campus=campus,
+                wave=student.wave_name or "-",
+                track=i18n.get(f"track-{track}"),
+            )
+        ]
+        tribe = await container.notification_service.tribe(str(student.id), campus)
+        if tribe:
+            lines.append(i18n.get("find-tribe", tribe=tribe))
     visibility = await container.notification_service.visibility(
         viewer_id, student, private=private
     )

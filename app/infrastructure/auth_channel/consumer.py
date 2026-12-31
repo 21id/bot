@@ -14,6 +14,7 @@ from app.domain.auth_request.models import (
     AuthRequestType,
 )
 from app.domain.auth_request.signing import verify
+from app.domain.user.user import is_staff_handle
 from app.infrastructure.auth_channel.channel import (
     GROUP,
     REQUESTS_STREAM,
@@ -169,10 +170,13 @@ class AuthRequestConsumer:
         self, request: AuthRequest, i18n: I18nContext, ttl: int
     ) -> None:
         """Route a verified request to its delivery method."""
-        if request.channel == "email" and request.type != AuthRequestType.PUSH_APPROVE:
+        by_email = (
+            request.channel == "email" and request.type != AuthRequestType.PUSH_APPROVE
+        )
+        if by_email and not is_staff_handle(request.login):
             await self._otp_email(request, i18n)
-        elif request.telegram_id is None:
-            # Telegram delivery is impossible without a linked account
+        elif by_email or request.telegram_id is None:
+            # Staff have no school mailbox; without Telegram there is nowhere to send
             await self.container.auth_channel.emit(
                 request.attempt_id, AuthOutcome.DELIVERY_FAILED
             )

@@ -13,6 +13,7 @@ from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
 from app.bot.routers.user.search import keyboard as peer_kb
 from app.bot.routers.user.registration.keyboards.student_deeplink import WEB_URL
+from app.bot.workers import broadcasts
 from app.domain.notification.service import accepts_app_messages
 
 from aiogram import Bot
@@ -21,7 +22,12 @@ from aiogram.exceptions import (
     TelegramForbiddenError,
     TelegramRetryAfter,
 )
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import (
+    BufferedInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    WebAppInfo,
+)
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
@@ -372,6 +378,21 @@ async def _content(
     return text, markup
 
 
+async def _picture(
+    container: Container, row: dict[str, Any]
+) -> tuple[dict[str, Any] | None, str | BufferedInputFile | None, str | None]:
+    """Return an app message, its photo and, for an upload, the photo's hash."""
+    if row["kind"] != "delegated_message":
+        return None, None, None
+    sent_as = await container.mongo.db["delegated_messages"].find_one(
+        {"_id": row.get("message_id")}
+    )
+    if not sent_as:
+        return None, None, None
+    photo, upload = await broadcasts.photo_of(container, sent_as, "message_images")
+    return sent_as, photo, upload
+
+
 async def _send_delivery(
     container: Container,
     bot: Bot,
@@ -382,11 +403,16 @@ async def _send_delivery(
     markup: InlineKeyboardMarkup | None,
 ) -> None:
     db = container.mongo.db
+    sent_as, photo, upload = await _picture(container, row)
+    if photo is None and sent_as and sent_as.get("image"):
+        await _finish(db, row, claim, "suppressed", error_code="image_missing")
+        return
     try:
-        message = await bot.send_message(
+        message = await broadcasts.post_message(
+            bot,
             recipient,
-            text=text,
-            parse_mode=None,
+            text,
+            photo,
             protect_content=True,
             reply_markup=markup,
         )
@@ -414,6 +440,10 @@ async def _send_delivery(
         await _finish(
             db, row, claim, "delivered", telegram_message_id=message.message_id
         )
+        if sent_as:
+            await broadcasts.remember_photo(
+                container, sent_as, message, upload, "delegated_messages"
+            )
 
 
 async def deliver_next(container: Container, bot: Bot) -> None:

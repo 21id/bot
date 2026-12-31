@@ -190,6 +190,9 @@
   "admin-mass-forward-started": "⏳ {count} ta foydalanuvchiga yuborilmoqda…",
   "admin-mass-forward-done": "✅ Ommaviy yuborish tugadi.\n\nYetkazildi: {sent}\nYetib bo'lmadi: {unreachable}\nXatolar: {failed}\nLimit tufayli pauzalar: {retries}",
   "find-result": "🔎 Siz qidirgan talaba\n\n👤 {nickname}\n🏫 {campus} · {wave}-to'lqin · {track}",
+  "find-staff": "🔎 Siz qidirgan akkaunt\n\n👤 {nickname}\n🪪 21ID · {role}",
+  "staff-adm": "Administratsiya",
+  "staff-sup": "Yordam xizmati",
   "find-tribe": "🛡 Trayb: {tribe}",
   "track-core": "core",
   "track-intensive": "intensive",
@@ -423,6 +426,7 @@
   "moderation-signed": "✍️ Imzoli",
   "moderation-anonymous": "🕵️ Anonim",
   "moderation-secret": "🕵️ Topilmaguncha sir",
+  "moderation-card": "📣 Hammaga tabriknoma\nKimdan: {sender}",
   "moderation-tree": "🎄 Archada ilovaning barcha foydalanuvchilariga ko‘rinadi",
   "moderation-audience-user": "Talabaga: {value}",
   "moderation-audience-tribe": "Traybga: {value}",
@@ -439,5 +443,7 @@
   "moderation-author-rejected": "❌ {app} ilovasidagi xabaringiz rad etildi.",
   "moderated-header-signed": "💌 {sender} sizga {app} ilovasida yozdi:",
   "moderated-header-secret": "💌 Kimdir sizga {app} ilovasida yozdi:",
+  "moderated-header-official": "{sender} · 21ID maʼmuriyati yubordi",
+  "essential-email-footer": "21ID sizga Telegram orqali yozolmagani uchun bu xat yuborildi. Xabar 21ID portalida ham bor.",
   "btn-moderated-open": "Ilovani ochish"
 }
