@@ -86,7 +86,7 @@ class UserService:
                 stored.id,
                 {
                     "$set": {
-                        "campus": user.campus.model_dump(),
+                        "campus": user.campus.model_dump() if user.campus else None,
                         "wave_name": user.wave_name,
                         "parallel": user.parallel,
                         "is_verified": True,
@@ -178,7 +178,7 @@ class UserService:
             record: Completed verification, appended to user's verifications.
         """
         conditions: dict[str, object] = {}
-        unset = {"invite_otp": "", "migration_attempts": ""}
+        unset = {"invite_otp": "", "invite_expires_at": "", "migration_attempts": ""}
         if (
             user.telegram_id != record.telegram_id
             or record.method == VerificationMethod.MIGRATION_OTP

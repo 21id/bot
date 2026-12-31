@@ -18,6 +18,7 @@ def _setup(shared: bool, private_forwards: bool = False):
         id="1",
         nickname="ollivanb",
         telegram_id=42,
+        is_staff=False,
         wave_name="26_12_SKD",
         campus=SimpleNamespace(short_name="21 Samarkand"),
     )
@@ -42,3 +43,13 @@ async def test_id_post_links(
     assert ("tg://user?id=42" in text) is linked
     assert ("tg://user?id=42" in urls) is telegram_button
     assert urls[-1] == "https://t.me/id_21_bot?start=student_ollivanb"
+
+
+async def test_id_post_names_the_role_of_staff() -> None:
+    container, bot, user, i18n = _setup(shared=False)
+    user.is_staff, user.account_type = True, "sup"
+    user.wave_name = user.campus = None
+
+    text, _ = await render_id_post(container, bot, user, i18n)
+
+    assert text == "🪪 ollivanb (21ID, staff-sup)"

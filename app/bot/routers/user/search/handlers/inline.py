@@ -4,7 +4,7 @@ import uuid
 import sentry_sdk
 
 from app.bootstrap import Container
-from app.domain.user.user import User
+from app.domain.user.user import User, is_staff_handle
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
 from app.bot.routers.user.invite.callback import InviteStudent
 from app.bot.routers.user.search.router import router
@@ -110,13 +110,17 @@ async def inline_query(  # noqa: C901
         async for user in container.user_service.search_by_nickname(
             partial_nickname, limit=20
         )
-        if user.is_verified
+        # Staff are not in the student directory
+        if user.is_verified and not user.is_staff
     ]
     results = list(await asyncio.gather(*(build_result(user) for user in users)))
 
     if len(results) == 0:
-        student = await container.s21api_client.get_student_by_nickname(
-            partial_nickname
+        # School 21 does not know staff handles
+        student = (
+            None
+            if is_staff_handle(partial_nickname)
+            else await container.s21api_client.get_student_by_nickname(partial_nickname)
         )
 
         if not isinstance(student, ParticipantV1DTO):

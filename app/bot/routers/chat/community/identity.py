@@ -36,8 +36,12 @@ async def render_id_post(
                 telegram_id = None
         except TelegramAPIError:
             telegram_id = None
-    campus = user.campus.short_name if user.campus else "-"
-    text = f"🪪 {name} ({html.escape(str(user.wave_name))}, {html.escape(campus)})"
+    if user.is_staff:
+        details = f"21ID, {i18n.get(f'staff-{user.account_type}')}"
+    else:
+        campus = user.campus.short_name if user.campus else "-"
+        details = f"{user.wave_name or '-'}, {campus}"
+    text = f"🪪 {name} ({html.escape(details)})"
     bot_username = (await bot.me()).username
     keyboard = student_deeplink.get(i18n, user.nickname, bot_username, telegram_id)
     return text, keyboard

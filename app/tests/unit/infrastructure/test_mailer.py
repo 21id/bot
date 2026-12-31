@@ -82,6 +82,20 @@ async def test_crlf_in_recipient_rejected(to):
     smtp.send_message.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    "to", ["adm_anna@student.21-school.ru", "SUP_help@Student.21-School.ru"]
+)
+async def test_staff_are_never_mailed_at_the_student_domain(to):
+    mailer, smtp = make_mailer()
+    smtp.is_connected = False
+    with pytest.raises(ValueError, match="mailbox"):
+        await mailer.send_from_template(
+            to=to, subject="s", template_name="t", context={}
+        )
+    smtp.connect.assert_not_awaited()
+    smtp.send_message.assert_not_awaited()
+
+
 async def test_reconnects_and_resends_once_on_smtp_error():
     mailer, smtp = make_mailer()
     smtp.send_message.side_effect = [

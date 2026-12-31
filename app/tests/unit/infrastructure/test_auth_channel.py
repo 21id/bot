@@ -4,6 +4,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bot.routers.user.auth_approve.callback import AuthApprove
+from app.domain.auth_request.models import AuthOutcome
 from app.domain.auth_request.signing import canonical, sign, verify
 from app.infrastructure.auth_channel.consumer import AuthRequestConsumer
 
@@ -132,6 +133,22 @@ async def test_email_otp_without_telegram_delivered() -> None:
     send.assert_not_called()
     consumer.container.mail_client.send_from_template.assert_awaited_once()
     consumer.container.auth_channel.emit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_email_otp_for_staff_is_reported_undelivered() -> None:
+    """Staff have no school mailbox: nothing is mailed, even with Telegram linked."""
+    consumer, send = make_consumer()
+    consumer.container.mail_client.send_from_template = AsyncMock(return_value=True)
+    raw = json.dumps(
+        make_request(type="otp", channel="email", code="123456", login="adm_anna")
+    )
+    assert await consumer.handle(raw) is True
+    consumer.container.mail_client.send_from_template.assert_not_awaited()
+    send.assert_not_called()
+    consumer.container.auth_channel.emit.assert_awaited_once_with(
+        "a" * 32, AuthOutcome.DELIVERY_FAILED
+    )
 
 
 @pytest.mark.asyncio

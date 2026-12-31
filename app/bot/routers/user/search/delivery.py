@@ -71,12 +71,18 @@ async def _compose(
     """Write the message, with only the contacts the recipient may see."""
     service = container.notification_service
     kind = action["kind"]
+    if sender.is_staff:
+        # Staff have neither: the same places name the team and the role
+        wave, campus = "21ID", i18n.get(f"staff-{sender.account_type}")
+    else:
+        wave = sender.wave_name or "-"
+        campus = sender.campus.short_name if sender.campus else "-"
     lines = [
         i18n.get(
             f"peer-{kind.replace('_', '-')}",
             sender=sender.nickname,
-            wave=sender.wave_name or "-",
-            campus=sender.campus.short_name if sender.campus else "-",
+            wave=wave,
+            campus=campus,
         )
     ]
     community_id = action.get("community_id")

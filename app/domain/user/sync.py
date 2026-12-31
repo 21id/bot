@@ -26,7 +26,7 @@ class SyncError(Exception):
 def snapshot(user: User) -> dict[str, Any]:
     """Return the platform values tracked for a student."""
     return {
-        "campus": user.campus.short_name,
+        "campus": user.campus.short_name if user.campus else None,
         "wave_name": user.wave_name,
         "parallel": user.parallel,
     }
@@ -50,8 +50,11 @@ class StudentSync:
         """Fetch and store platform data; return the user with before and after.
 
         Raises:
-            SyncError: The platform failed or no longer knows the student.
+            SyncError: The account is not a student's, the platform failed or no
+                longer knows the student.
         """
+        if user.is_staff:
+            raise SyncError("not_a_student")
         try:
             async with asyncio.timeout(PLATFORM_TIMEOUT_SECONDS):
                 student = await self.school.get_student_by_nickname(user.nickname)
@@ -60,10 +63,11 @@ class StudentSync:
         if student is None or student.login.lower() != user.nickname.lower():
             raise SyncError("student_not_found")
 
+        campus = Campus(**student.campus.model_dump())
         # Blocked students come without wave and track: keep the known ones
         updated = user.model_copy(
             update={
-                "campus": Campus(**student.campus.model_dump()),
+                "campus": campus,
                 "wave_name": student.className or user.wave_name,
                 "parallel": student.parallelName or user.parallel,
                 "school_synced_at": datetime.now(UTC),
@@ -72,7 +76,7 @@ class StudentSync:
         await self.users.store_school_data(
             str(user.id),
             {
-                "campus": updated.campus.model_dump(),
+                "campus": campus.model_dump(),
                 "wave_name": updated.wave_name,
                 "parallel": updated.parallel,
                 "school_synced_at": updated.school_synced_at,
@@ -86,6 +90,8 @@ class StudentSync:
 
     async def refresh(self, user: User) -> User:
         """Refresh a snapshot older than a day; keep old values on failure."""
+        if user.is_staff:
+            return user
         if (
             user.school_synced_at
             and datetime.now(UTC) - user.school_synced_at < REFRESH_TTL

@@ -1,11 +1,20 @@
 import asyncio
 from email.message import EmailMessage
 
+from app.domain.user.user import is_staff_handle
 from app.infrastructure.mailer.renderer import TemplateRenderer
 
 import aiosmtplib
 import sentry_sdk
 from aiosmtplib import SMTPResponse
+
+STUDENT_DOMAIN = "student.21-school.ru"
+
+
+def is_staff_mailbox(address: str) -> bool:
+    """Check for a staff handle at the student domain, where staff have no mailbox."""
+    local, _, domain = address.strip().rpartition("@")
+    return domain.lower() == STUDENT_DOMAIN and is_staff_handle(local)
 
 
 class DeliveryUnknownError(aiosmtplib.SMTPException):
@@ -114,6 +123,8 @@ class MailerClient:
         # Header injection protection
         if "\r" in to or "\n" in to:
             raise ValueError("Recipient address must not contain line breaks")
+        if is_staff_mailbox(to):
+            raise ValueError("Staff accounts have no School 21 mailbox")
 
         # If user's client doesn't support HTML - user
         if not message_text:
