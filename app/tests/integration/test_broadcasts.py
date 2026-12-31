@@ -5,7 +5,11 @@ from unittest.mock import AsyncMock
 from app.bootstrap import Container
 from app.bot.workers import broadcasts
 
-from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.methods import SendMessage
 from bson import ObjectId
 
@@ -251,3 +255,50 @@ async def test_test_copy_goes_to_the_admin(container: Container) -> None:
     assert _sent(bot) == [(999, "b-en")]
     row = await container.mongo.db["broadcast_tests"].find_one({"_id": "t"})
     assert row["status"] == "done"
+
+
+async def test_button_rows_and_the_uzbek_fallback(container: Container) -> None:
+    await _student(container, 1, language="uz_new")
+    rows = [
+        [
+            {"type": "web_app", "labels": {"uz": "Och"}, "url": "https://app.21id.uz"},
+            {
+                "type": "url",
+                "labels": {"en": "Read"},
+                "url": "https://example.org",
+                "style": "danger",
+            },
+        ]
+    ]
+    await _broadcast(container, buttons=rows)
+    bot = AsyncMock()
+
+    await _drain(container, bot)
+
+    [row] = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
+    assert (row[0].text, row[0].web_app.url) == ("Och", "https://app.21id.uz")
+    assert (row[1].url, row[1].style) == ("https://example.org", "danger")
+
+
+async def test_refused_emoji_icon_keeps_the_message(container: Container) -> None:
+    await _student(container, 1)
+    button = {
+        "type": "url",
+        "labels": {"en": "Go"},
+        "url": "https://example.org",
+        "icon_custom_emoji_id": "123",
+    }
+    await _broadcast(container, buttons=[[button]])
+    bot = AsyncMock()
+    bot.send_message.side_effect = [
+        TelegramBadRequest(method=METHOD, message="DOCUMENT_INVALID"),
+        None,
+    ]
+
+    await _drain(container, bot)
+
+    first, second = bot.send_message.await_args_list
+    assert first.kwargs["reply_markup"].inline_keyboard[0][0].icon_custom_emoji_id
+    plain = second.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert (plain.text, plain.icon_custom_emoji_id) == ("Go", None)
+    assert (await _get(container))["counts"]["delivered"] == 1

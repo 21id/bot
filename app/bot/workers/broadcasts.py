@@ -22,7 +22,7 @@ from aiogram.exceptions import (
     TelegramForbiddenError,
     TelegramRetryAfter,
 )
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from pymongo import ReturnDocument
 from pymongo.errors import BulkWriteError
 
@@ -37,7 +37,8 @@ STALE = timedelta(minutes=5)
 UNLINKED_RETRY = timedelta(hours=1)
 UNLINKED_LIMIT = timedelta(days=30)
 MAX_DEFAULTS = 5
-FALLBACK = {"uz_new": "uz", "tg": "ru"}
+# The same chain as web21/broadcast_rules.py
+FALLBACK = {"uz": "uz_new", "uz_new": "uz", "tg": "ru"}
 
 Row = dict[str, Any]
 
@@ -83,12 +84,12 @@ def _delivery(
     }
 
 
-async def _insert_new(container: Container, rows: list[Row]) -> int:
+async def insert_new(
+    container: Container, rows: list[Row], collection: str = "broadcast_deliveries"
+) -> int:
     """Insert the rows that do not exist yet and return their number."""
     try:
-        await container.mongo.db["broadcast_deliveries"].insert_many(
-            rows, ordered=False
-        )
+        await container.mongo.db[collection].insert_many(rows, ordered=False)
     except BulkWriteError as e:
         if any(error["code"] != 11000 for error in e.details["writeErrors"]):
             raise
@@ -131,7 +132,7 @@ async def enqueue_welcome(container: Container, student: Row) -> None:
             if len(rows) == MAX_DEFAULTS:
                 break
         if rows:
-            await _insert_new(container, rows)
+            await insert_new(container, rows)
     except Exception as e:
         sentry_sdk.capture_exception(e)
 
@@ -161,7 +162,7 @@ async def expand_next(container: Container) -> bool:
     )
     added = 0
     if users:
-        added = await _insert_new(
+        added = await insert_new(
             container,
             [_delivery(broadcast["_id"], user["_id"], "send", now) for user in users],
         )
@@ -277,7 +278,7 @@ async def _release(
     )
 
 
-async def _yields(container: Container) -> bool:
+async def yields(container: Container) -> bool:
     """Whether another sender must go first."""
     if mass_forward.running():
         return True
@@ -320,7 +321,7 @@ async def _claim(container: Container) -> tuple[str, Row] | None:
 
 async def send_next(container: Container, bot: Bot) -> bool:
     """Deliver one message; False when there is nothing to do right now."""
-    if await _yields(container):
+    if await yields(container):
         return False
     # 20 messages per second across replicas
     interval = int(SEND_INTERVAL * 1000)
@@ -388,13 +389,48 @@ async def _deliver(container: Container, bot: Bot, collection: str, row: Row) ->
     return True
 
 
-def _button(broadcast: Row, language: str) -> InlineKeyboardMarkup | None:
-    button = broadcast.get("button")
-    if not button or not (label := localized(button["labels"], language)):
+def _button(button: Row, language: str, icons: bool) -> InlineKeyboardButton | None:
+    if not (label := localized(button.get("labels") or {}, language)):
         return None
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text=label, url=button["url"])]]
-    )
+    options: Row = {"text": label}
+    if button.get("type") == "web_app":
+        options["web_app"] = WebAppInfo(url=button["url"])
+    else:
+        options["url"] = button["url"]
+    if style := button.get("style"):
+        options["style"] = style
+    if icons and (icon := button.get("icon_custom_emoji_id")):
+        options["icon_custom_emoji_id"] = icon
+    return InlineKeyboardButton(**options)
+
+
+def _keyboard(
+    broadcast: Row, language: str, icons: bool = True
+) -> InlineKeyboardMarkup | None:
+    rows = broadcast.get("buttons")
+    # Broadcasts saved before button rows carry one link button
+    if not rows and (legacy := broadcast.get("button")):
+        rows = [[legacy]]
+    keyboard = [
+        [made for button in row if (made := _button(button, language, icons))]
+        for row in rows or []
+    ]
+    keyboard = [row for row in keyboard if row]
+    return InlineKeyboardMarkup(inline_keyboard=keyboard) if keyboard else None
+
+
+async def _post(
+    bot: Bot, chat_id: int, text: str, broadcast: Row, language: str
+) -> None:
+    markup = _keyboard(broadcast, language)
+    try:
+        await bot.send_message(chat_id, text=text, parse_mode=None, reply_markup=markup)
+    except TelegramBadRequest:
+        plain = _keyboard(broadcast, language, icons=False)
+        if plain == markup:
+            raise
+        # A custom emoji the bot may not use must not lose the message
+        await bot.send_message(chat_id, text=text, parse_mode=None, reply_markup=plain)
 
 
 async def _send(
@@ -411,12 +447,7 @@ async def _send(
         await _finish(container, collection, row, "failed", "empty")
         return
     try:
-        await bot.send_message(
-            user["telegram_id"],
-            text=text,
-            parse_mode=None,
-            reply_markup=_button(broadcast, language),
-        )
+        await _post(bot, user["telegram_id"], text, broadcast, language)
     except TelegramRetryAfter as e:
         delay = max(1, e.retry_after)
         await container.redis.set(SLOT, 1, ex=delay)
