@@ -1,6 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from app.bootstrap import Container
 from app.bot.workers import broadcasts
@@ -11,6 +11,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 from aiogram.methods import SendMessage
+from aiogram.types import BufferedInputFile
 from bson import ObjectId
 
 METHOD = SendMessage(chat_id=1, text="x")
@@ -302,3 +303,66 @@ async def test_refused_emoji_icon_keeps_the_message(container: Container) -> Non
     plain = second.kwargs["reply_markup"].inline_keyboard[0][0]
     assert (plain.text, plain.icon_custom_emoji_id) == ("Go", None)
     assert (await _get(container))["counts"]["delivered"] == 1
+
+
+async def _image(container: Container, sha256: str) -> None:
+    await container.mongo.db["broadcast_images"].replace_one(
+        {"_id": "b"}, {"data": sha256.encode(), "sha256": sha256}, upsert=True
+    )
+
+
+def _photo_bot(file_id: str) -> AsyncMock:
+    bot = AsyncMock()
+    bot.send_photo.return_value = MagicMock(photo=[MagicMock(file_id=file_id)])
+    return bot
+
+
+async def test_photo_is_uploaded_once_and_reused(container: Container) -> None:
+    await _student(container, 1)
+    await _student(container, 2)
+    button = {"type": "url", "labels": {"en": "Go"}, "url": "https://example.org"}
+    await _broadcast(container, buttons=[[button]], image={"sha256": "one"})
+    await _image(container, "one")
+    bot = _photo_bot("file-1")
+
+    await _drain(container, bot)
+
+    first, second = bot.send_photo.await_args_list
+    assert isinstance(first.kwargs["photo"], BufferedInputFile)
+    assert first.kwargs["photo"].data == b"one"
+    assert first.kwargs["caption"] == "b-en"
+    assert first.kwargs["reply_markup"].inline_keyboard[0][0].text == "Go"
+    assert second.kwargs["photo"] == "file-1"
+    bot.send_message.assert_not_awaited()
+    assert (await _get(container))["counts"]["delivered"] == 2
+
+
+async def test_changed_image_is_uploaded_again(container: Container) -> None:
+    await _student(container, 1)
+    await _broadcast(
+        container,
+        image={"sha256": "two"},
+        image_file_id="old",
+        image_file_sha256="one",
+    )
+    await _image(container, "two")
+    bot = _photo_bot("file-2")
+
+    await _drain(container, bot)
+
+    assert bot.send_photo.await_args.kwargs["photo"].data == b"two"
+    stored = await _get(container)
+    assert (stored["image_file_id"], stored["image_file_sha256"]) == ("file-2", "two")
+
+
+async def test_missing_image_fails_without_sending_text(container: Container) -> None:
+    await _student(container, 1)
+    await _broadcast(container, image={"sha256": "one"})
+    bot = AsyncMock()
+
+    await _drain(container, bot)
+
+    bot.send_message.assert_not_awaited()
+    bot.send_photo.assert_not_awaited()
+    row = await container.mongo.db["broadcast_deliveries"].find_one({})
+    assert (row["status"], row["error_code"]) == ("failed", "image_missing")
