@@ -10,6 +10,19 @@ system)
 Documentation: [community commands and join links](./docs/communities.md), 
 [webhook and mass forward](./docs/webhook.md), [development](./AGENTS.md)
 
+## Run
+
+Needs Python 3.14, [uv](https://docs.astral.sh/uv/) and Podman or Docker.
+
+```sh
+uv sync --locked && source .venv/bin/activate
+cp materials/.env.sample dev.env   # fill it in; never commit it
+scripts/dev.sh                     # starts the services, then the bot
+```
+
+Telegram delivers updates by webhook, so the bot also needs a public HTTPS address: see 
+[webhook](./docs/webhook.md).
+
 
 ### About 21ID
 21ID is an identification system, developed by Tashkent and Samarkand campus 
@@ -27,7 +40,7 @@ Latest releases are created from the _main branch_.
 
 You can find our plans for the future releases, needed fixes, mentioned bugs and 
 other things in the repository
-[Project section](https://github.com/orgs/21id/projects/3)
+[community discussions](https://github.com/21id/community/discussions)
 
 
 ## Contact us
