@@ -1,5 +1,5 @@
 from datetime import datetime, UTC
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator
 
 from app.domain.notification.service import NotificationDirection
 from app.domain.user.errors import DuplicateUserError
@@ -16,7 +16,6 @@ class UserService:
 
     def __init__(self, repo: UserRepository | None) -> None:
         """Initialize User Service."""
-        # Params check
         if repo is None:
             raise ValueError("User Repository is required")
 
@@ -56,7 +55,11 @@ class UserService:
         try:
             result = await self.repo.update(
                 user_id,
-                {"$set": {"telegram_id": telegram_id}},
+                {
+                    "$set": {"telegram_id": telegram_id},
+                    # A block of the previous account says nothing about this one
+                    "$unset": {"bot_blocked_at": ""},
+                },
                 conditions={"is_verified": True, "telegram_id": None},
             )
         except DuplicateKeyError:
@@ -88,9 +91,11 @@ class UserService:
                         "parallel": user.parallel,
                         "is_verified": True,
                         "verified_at": record.verified_at,
+                        "school_synced_at": user.school_synced_at,
                     },
                     "$unset": {
                         "telegram_id": "",
+                        "bot_blocked_at": "",
                         "invite_otp": "",
                         "invite_expires_at": "",
                         "migration_attempts": "",
@@ -140,7 +145,6 @@ class UserService:
         """Upsert user."""
         user_data = user.model_dump()
 
-        # If ID is present - removing it
         if user_uuid or user_data.get("id") or user_data.get("_id"):
             if not user_uuid:
                 user_uuid = user_data.get("id") or user_data.get("_id")
@@ -154,13 +158,15 @@ class UserService:
             user_data.pop("telegram_username", None)
             user_data.pop("notification_send_paused_until", None)
             user_data.pop("notification_receive_paused_until", None)
+            # Owned by their own targeted updates; a stale model must not win
+            for field in ("school_synced_at", "bot_blocked_at"):
+                user_data.pop(field, None)
 
         try:
             result = await self.repo.upsert_by_uuid(user_data, user_uuid)
         except DuplicateKeyError as e:
             raise DuplicateUserError(support_details=str(e.details)) from e
 
-        # Return upsert status
         if not result.acknowledged:
             raise Exception("Could not upsert user in database")
 
@@ -178,6 +184,7 @@ class UserService:
             or record.method == VerificationMethod.MIGRATION_OTP
         ):
             unset["telegram_username"] = ""
+            unset["bot_blocked_at"] = ""
         if record.method == VerificationMethod.MIGRATION_OTP:
             conditions["telegram_id"] = user.telegram_id
         else:
@@ -202,11 +209,14 @@ class UserService:
         except DuplicateKeyError as e:
             raise DuplicateUserError() from e
 
-        # Return update status
         if not result.acknowledged:
             raise RuntimeError("Could not verify user in database")
         if not result.matched_count:
             raise DuplicateUserError()
+
+    async def store_school_data(self, user_id: str, data: dict[str, Any]) -> None:
+        """Save the latest platform snapshot of a student."""
+        await self.repo.update(user_id, {"$set": data})
 
     async def set_language(self, user_id: str, language: str) -> None:
         """Persist the user's chosen locale to the database."""
@@ -226,6 +236,23 @@ class UserService:
         )
         if not result.matched_count:
             raise DuplicateUserError()
+
+    async def restore_invite(
+        self,
+        nickname: str,
+        token: str,
+        previous: str | None,
+        expires_at: datetime | None,
+    ) -> None:
+        """Take back an invite that was never mailed.
+
+        Nothing changes if the student registered or got another invite since.
+        """
+        await self.repo.restore_invite(nickname, token, previous, expires_at)
+
+    async def delete_invited(self, nickname: str, token: str) -> None:
+        """Remove a profile created for an invite that was never mailed."""
+        await self.repo.delete_invited(nickname, token)
 
     async def add_community(self, user_id: str, community_id: str) -> None:
         """Add a chat ID to the profile without duplicating membership."""
@@ -271,6 +298,10 @@ class UserService:
             user_id,
             {
                 "$set": {"telegram_id": new_tg_id, "is_verified": True},
-                "$unset": {"migration_attempts": "", "telegram_username": ""},
+                "$unset": {
+                    "migration_attempts": "",
+                    "telegram_username": "",
+                    "bot_blocked_at": "",
+                },
             },
         )

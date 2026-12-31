@@ -10,7 +10,6 @@ class MassInviteService:
 
     def __init__(self, repo: MassInviteRepository | None) -> None:
         """Initialize Mass-invite Service."""
-        # Params check
         if repo is None:
             raise ValueError("Mass-invite Repository is required")
 

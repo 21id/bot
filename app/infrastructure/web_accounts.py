@@ -47,8 +47,11 @@ class WebAccounts:
             return False
         return await self.users.link_telegram(str(link["subject"]), telegram_id)
 
-    async def onboard_next(self) -> None:
-        """Create or recover the verified student for one pending email proof."""
+    async def onboard_next(self) -> ObjectId | None:
+        """Create or recover the verified student for one pending email proof.
+
+        Returns the subject of the student who became ready.
+        """
         now = datetime.now(UTC)
         request = await self.onboarding.find_one_and_update(
             {
@@ -64,7 +67,7 @@ class WebAccounts:
             return_document=ReturnDocument.AFTER,
         )
         if not request:
-            return
+            return None
 
         nickname = request.get("nickname")
         user = None
@@ -77,7 +80,9 @@ class WebAccounts:
             ):
                 user = await self.users.verify_school_email(
                     User(
-                        **{**student.model_dump(), "login": nickname}, is_verified=True
+                        **{**student.model_dump(), "login": nickname},
+                        is_verified=True,
+                        school_synced_at=now,
                     )
                 )
 
@@ -88,6 +93,8 @@ class WebAccounts:
             {"_id": request["_id"], "status": "pending"},
             {"$set": outcome, "$unset": {"next_attempt_at": ""}},
         )
+        subject = outcome.get("subject")
+        return subject if isinstance(subject, ObjectId) else None
 
     async def claim_test_invite(self) -> dict[str, Any] | None:
         """Reserve one pending invitation for delivery, with retry after a minute."""

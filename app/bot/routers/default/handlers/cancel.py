@@ -66,7 +66,6 @@ async def cancel(  # noqa: C901
 
         text += i18n.get("cancel-join-extra")
 
-    # Clearing FSM data
     await state.clear()
 
     await message.reply(text)

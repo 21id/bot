@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any, Awaitable, Callable
 
@@ -6,17 +7,27 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.routers.chat.community.identity import render_id_post
+from app.bot.routers.chat.community import captcha
+from app.bot.routers.chat.community.join_links import poll_links, revoke_links
+from app.bot.routers.chat.community.warnings import add_warning
 from app.bot.routers.chat.community.router import (
     moderation_permission,
     sync_telegram_managers,
 )
+from app.bot.workers import broadcasts, student_sync
 from app.domain.chat.chat import Chat
+from app.domain.user.user import User
 
 from bson import ObjectId
 
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus, ParseMode
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.types import ChatMemberAdministrator, ChatMemberOwner, ChatPermissions
 
 ADMIN_PERMISSIONS = {
@@ -47,8 +58,13 @@ async def run(container: Container, bot: Bot) -> None:
         _poll(container, bot, "community_announcement", _announce),
         _poll(container, bot, "community_id_refresh", _refresh),
         _poll(container, bot, "student_cancellations", _cancel),
+        poll_links(container, bot),
+        revoke_links(container, bot),
+        captcha.sweep(container, bot),
         _sync_history(container),
         _sync_managers(container, bot),
+        student_sync.run(container),
+        broadcasts.run(container, bot),
     )
 
 
@@ -125,7 +141,8 @@ async def _authorized_chat(  # noqa: C901
     actor = await container.user_service.get_by_id(actor_id)
     if not actor or not actor.is_verified:
         raise JobRejected("manager_required")
-    if actor_id in {str(chat.owner_id), *(str(uid) for uid in chat.manager_ids)}:
+    # Ownership can move in Telegram, so it is only ever taken from a live check
+    if actor_id in {str(uid) for uid in chat.manager_ids}:
         return chat
     if actor.telegram_id is not None:
         member = await bot.get_chat_member(chat.chat_id, actor.telegram_id)
@@ -163,13 +180,41 @@ async def _moderate(
         raise JobRejected("target_protected")
 
     if action == "warn":
-        if member.status not in (ChatMemberStatus.MEMBER, ChatMemberStatus.RESTRICTED):
-            raise JobRejected("target_unavailable")
-        if not await container.redis.set(
-            f"rl:community-warn:{chat.chat_id}:{user.telegram_id}", 1, nx=True, ex=60
-        ):
-            raise JobRejected("rate_limited")
-        i18n = container.i18n_core.get_context(user.language or "en")
+        await _warn(container, bot, chat, member.status, user, job)
+    else:
+        await _apply_moderation(bot, chat.chat_id, user.telegram_id, action, job)
+    return {}
+
+
+async def _warn(
+    container: Container,
+    bot: Bot,
+    chat: Chat,
+    status: str,
+    user: User,
+    job: dict[str, Any],
+) -> None:
+    """Tell the student, then count the warning against the chat's limit."""
+    if status not in (ChatMemberStatus.MEMBER, ChatMemberStatus.RESTRICTED):
+        raise JobRejected("target_unavailable")
+    if user.telegram_id is None:
+        raise JobRejected("target_unavailable")
+    if not await container.redis.set(
+        f"rl:community-warn:{chat.chat_id}:{user.telegram_id}", 1, nx=True, ex=60
+    ):
+        raise JobRejected("rate_limited")
+    _, _, applied = await add_warning(
+        container,
+        bot,
+        chat,
+        user.telegram_id,
+        str(job.get("actor_id")),
+        None,
+        job.get("reason") or "",
+    )
+    i18n = container.i18n_core.get_context(user.language or "en")
+    # Blocking the bot must not avoid the warning
+    with suppress(TelegramForbiddenError):
         await bot.send_message(
             user.telegram_id,
             i18n.get(
@@ -178,9 +223,8 @@ async def _moderate(
                 reason=job.get("reason") or "—",
             ),
         )
-    else:
-        await _apply_moderation(bot, chat.chat_id, user.telegram_id, action, job)
-    return {}
+    if not applied:
+        raise JobRejected("telegram_rejected")
 
 
 async def _apply_moderation(
@@ -310,7 +354,8 @@ async def _refresh(
     user = await container.user_service.get_by_id(str(job["_id"]))
     if not user:
         raise JobRejected("target_unavailable")
-    text, keyboard = await render_id_post(bot, user)
+    i18n = container.i18n_core.get_context(user.language or "en")
+    text, keyboard = await render_id_post(container, bot, user, i18n)
     failed = 0
     async for post in container.communities.id_posts(job["_id"]):
         if not await container.communities.renew("community_id_refresh", job):

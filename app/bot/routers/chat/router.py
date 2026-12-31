@@ -9,11 +9,19 @@ def register_sub_routers() -> Router:
 
     from app.bot.routers.chat.community.router import router as community_router
 
-    routers = [community_router, admins.register_filters(), join.router]
+    from app.bot.routers.chat.community.link_commands import router as link_router
+    from app.bot.routers.chat.community.warnings import router as warning_router
+
+    routers = [
+        community_router,
+        warning_router,
+        link_router,
+        admins.register_filters(),
+        join.router,
+    ]
 
     router.include_routers(*routers)
 
-    # Also adding all filters
     return register_filters()
 
 
@@ -23,7 +31,6 @@ def register_filters() -> Router:
 
     from aiogram import F
 
-    # Checking if message has been sent in a chat
     is_chat = F.chat.type.in_({"group", "supergroup"})
 
     router.message.filter(is_chat)

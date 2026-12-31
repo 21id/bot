@@ -25,6 +25,11 @@ _running = False
 _tasks: set[asyncio.Task[None]] = set()
 
 
+def running() -> bool:
+    """Whether this process is forwarding to everyone right now."""
+    return _running
+
+
 def _confirmation(i18n: I18nContext, token: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(

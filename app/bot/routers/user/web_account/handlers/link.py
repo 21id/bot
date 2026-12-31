@@ -40,4 +40,10 @@ async def link_telegram(
         if await state.get_value("is_joining_chat"):
             await approve_pending_join(message, bot, state, container, user, i18n)
     await state.clear()
-    await message.reply(i18n.get("web-link-success"), reply_markup=menu_kb.get(i18n))
+    # Name the profile so a student who opened someone else's link notices
+    if user:
+        i18n = container.i18n_core.get_context(user.language or i18n.locale)
+    await message.reply(
+        i18n.get("web-link-confirmed", nickname=user.nickname if user else "?"),
+        reply_markup=menu_kb.get(i18n),
+    )

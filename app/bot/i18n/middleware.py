@@ -38,16 +38,18 @@ class I18nMiddleware(BaseMiddleware):
         return await handler(event, data)
 
     async def _resolve_locale(self, data: dict[str, Any]) -> str:
-        # 1. FSM state — language chosen but not yet persisted to DB
+        available = self._core.available_locales
+
+        # 1. Persisted DB language wins so web settings changes apply immediately
+        user = data.get("db_user")
+        if user and user.language in available:
+            return user.language
+
+        # 2. FSM state — language chosen before the user is persisted
         state = data.get("state")
         if state:
             lang = await state.get_value("language")
-            if lang:
+            if lang in available:
                 return lang
-
-        # 2. User profile in DB
-        user = data.get("db_user")
-        if user and user.language:
-            return user.language
 
         return self._core.default_locale

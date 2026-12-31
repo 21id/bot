@@ -121,6 +121,8 @@ async def test_id_refresh_clears_link_after_unlink() -> None:
     container.communities.id_posts.return_value = posts()
     container.communities.renew = AsyncMock(return_value=True)
     bot = AsyncMock()
+    bot.me.return_value = MagicMock(username="test_bot")
+    container.i18n_core.get_context.return_value.get.return_value = "Open profile"
     assert await _refresh(
         container, bot, {"_id": mix, "created_at": datetime.now(UTC)}
     ) == {"failed_count": 0}

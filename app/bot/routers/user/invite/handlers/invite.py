@@ -1,13 +1,9 @@
-import uuid
-from datetime import UTC, datetime, timedelta
-
-import sentry_sdk
-
 from app.bootstrap import Container
 from app.domain.user.user import User
 from app.bot.routers.user.invite.router import router
 from app.bot.routers.user.invite.callback import InviteStudent
 from app.bot.i18n.core import I18nContext
+from app.bot.utilities.invitations import send_invitation
 
 from aiogram.types import CallbackQuery
 
@@ -20,7 +16,6 @@ async def invite_student(  # noqa: C901
     i18n: I18nContext,
 ) -> None:
     """Send 21ID invitation email to School 21 student."""
-    # Only verified users can invite
     invitee_user = await container.user_service.get_by_telegram_id(
         callback.from_user.id
     )
@@ -31,15 +26,9 @@ async def invite_student(  # noqa: C901
     login = callback_data.invited_login.lower()
 
     user = await container.user_service.get_by_nickname(login)
-    invite_expired = bool(
-        user
-        and user.is_invited
-        and user.invite_expires_at
-        and user.invite_expires_at < datetime.now(UTC)
-    )
 
     # Do not allow user to send multiple invitations
-    if user and not invite_expired:
+    if user and not user.invite_expired:
         await callback.answer(i18n.get("invite-already-exists"), show_alert=True)
         return
 
@@ -59,65 +48,28 @@ async def invite_student(  # noqa: C901
         )
         return
 
-    student = await container.s21api_client.get_student_by_nickname(login)
-
-    # If student is present in School 21 API but not already registered
-    if not student:
-        await callback.answer(
-            i18n.get("invite-failed", nickname=login), show_alert=True
-        )
-        return
-
-    invite_otp: str = uuid.uuid4().hex
-
-    student_email = f"{student.login}@student.21-school.ru"
-    subject = "21ID Invitation"
-    context = {
-        "username": student.login,
-        "verification_code": invite_otp,
-        "invitee_nickname": invitee_user.nickname,
-    }
-
+    # A failed attempt must not lock the student for a day
     try:
-        message_status = await container.mail_client.send_from_template(
-            to=student_email,
-            subject=subject,
-            template_name="invite.html",
-            context=context,
-        )
-    except Exception as e:
-        sentry_sdk.capture_exception(e)
-        message_status = False
+        student = await container.s21api_client.get_student_by_nickname(login)
 
-    if not message_status:
-        await callback.answer(
-            i18n.get("invite-failed", nickname=student.login), show_alert=True
-        )
-        return
-
-    # Trying to upsert user
-    try:
-        if user:
-            # Re-invite after previous invite expired
-            user.invite_otp = invite_otp
-        else:
-            user = User(
-                **student.model_dump(),
-                is_verified=False,
-                telegram_id=None,
-                invite_otp=invite_otp,
+        # If student is present in School 21 API but not already registered
+        error: str | None = "not_found"
+        if student:
+            invited = user or User(
+                **student.model_dump(), is_verified=False, telegram_id=None
             )
-        user.invite_expires_at = datetime.now(UTC) + timedelta(days=7)
+            error = await send_invitation(container, invited, invitee_user.nickname)
+    except Exception:
+        await container.redis.delete(rl_login_key)
+        raise
 
-        if user.id:
-            await container.user_service.renew_invite(user)
-        else:
-            await container.user_service.upsert(user)
-    except Exception as e:
-        # If user adding fails - change message
-        sentry_sdk.capture_exception(e)
+    if error or not student:
+        # A letter that may have arrived keeps the day's lock
+        if error != "unconfirmed":
+            await container.redis.delete(rl_login_key)
+        nickname = student.login if student else login
         await callback.answer(
-            i18n.get("invite-failed", nickname=student.login), show_alert=True
+            i18n.get("invite-failed", nickname=nickname), show_alert=True
         )
         return
 

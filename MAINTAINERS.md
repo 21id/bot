@@ -1,3 +1,3 @@
 # Maintainers
 
-- Alex Sayfi ([@daemonpr](https://github.com/daemonpr)), <alex@sayfi.uz>
+- Alex Sayfi (`@daemonpr`), <alex@sayfi.uz>

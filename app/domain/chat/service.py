@@ -1,6 +1,6 @@
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Literal
 
-from app.domain.chat.chat import Chat
+from app.domain.chat.chat import INVITE_LINK, USERNAME_LINK, Chat
 from app.domain.user.service import UserService
 from app.infrastructure.mongodb.repositories.chat import ChatRepository
 
@@ -10,7 +10,6 @@ class ChatService:
 
     def __init__(self, repo: ChatRepository | None, user_service: UserService) -> None:
         """Initialize Chat Service."""
-        # Params check
         if repo is None:
             raise ValueError("Chat Repository is required")
 
@@ -26,14 +25,25 @@ class ChatService:
                 chat = Chat(**document)
                 yield chat
 
-    async def get_all_public(self) -> AsyncGenerator[Chat]:
-        """Get all chats."""
-        cursor = self.repo.get_all_public()
+    async def get_visible(
+        self, user_id: str | None, everything: bool = False
+    ) -> AsyncGenerator[Chat]:
+        """Get public chats and the private ones the student belongs to."""
+        cursor = await self.repo.get_visible(user_id, everything)
 
         async for document in cursor:
             if document:
                 chat = Chat(**document)
                 yield chat
+
+    async def is_insider(self, chat: Chat, user_id: str | None) -> bool:
+        """Check whether the student is a member or runs the community."""
+        if user_id is None or chat.community_id is None:
+            return False
+        staff = [chat.owner_id, *chat.manager_ids, *chat.telegram_manager_ids]
+        return user_id in map(str, staff) or await self.repo.is_member(
+            chat.community_id, user_id
+        )
 
     async def get_by_telegram_id(self, chat_id: int) -> Chat | None:
         """Get chat by its Telegram's chat id."""
@@ -128,10 +138,12 @@ class ChatService:
             return True
         return False
 
-    async def set_join_link(self, chat_id: int, link: str) -> bool:
-        """Setting join link."""
-        res = await self.repo.update(chat_id, update={"$set": {"join_link": link}})
-
-        if res.modified_count == 1:
-            return True
-        return False
+    async def set_telegram_link(
+        self, chat_id: int, link: str
+    ) -> Literal["set", "invalid", "private"]:
+        """Set the Telegram link; an invite is refused for a public community."""
+        invite = bool(INVITE_LINK.fullmatch(link))
+        if not invite and not USERNAME_LINK.fullmatch(link):
+            return "invalid"
+        stored = await self.repo.set_telegram_link(chat_id, link, invite)
+        return "set" if stored else "private"

@@ -11,12 +11,12 @@ from aiogram.types import TelegramObject
 
 GENERIC_ERROR_TEXT = (
     "⚠️ Dear user, I got an error while trying to handle your request.\n\n"
-    "✍️ Please, if you have any questions - contact @megaplov (21ID developer).\n\n"
+    "✍️ Questions? Send /help.\n\n"
     "ERROR UUID: {uuid}"
 )
 DETAILED_ERROR_TEXT = (
     "⚠️ Dear user, I got an error while trying to handle your request:\n{details}"
-    "\n\n✍️ Please, if you have any questions - contact @megaplov (21ID developer)."
+    "\n\n✍️ Questions? Send /help."
     "\n\nERROR UUID: {uuid}"
 )
 

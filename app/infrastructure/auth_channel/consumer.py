@@ -28,6 +28,8 @@ from aiosmtplib import SMTPException
 from pydantic import ValidationError
 from redis.exceptions import ResponseError
 
+READ_BLOCK_MS = 2000
+
 
 class AuthRequestConsumer:
     """Consumes auth-api requests and delivers them to students."""
@@ -75,7 +77,8 @@ class AuthRequestConsumer:
             self.consumer_name,
             {REQUESTS_STREAM: ">"},
             count=10,
-            block=5000,
+            # Below redis-py's 5 s socket timeout: a timed-out read can lose a request
+            block=READ_BLOCK_MS,
         )
         for _, messages in entries:
             for message_id, fields in messages:
@@ -109,7 +112,10 @@ class AuthRequestConsumer:
             sentry_sdk.add_breadcrumb(message="auth request: invalid", level="warning")
             return None
 
-        if request.v != 1 or request.expires_at <= now:
+        supported = request.v == 1 or (
+            request.v == 2 and request.type == AuthRequestType.PUSH_APPROVE
+        )
+        if not supported or request.expires_at <= now:
             sentry_sdk.add_breadcrumb(
                 message="auth request: expired or unknown version", level="warning"
             )
@@ -179,14 +185,7 @@ class AuthRequestConsumer:
         self, request: AuthRequest, i18n: I18nContext, ttl: int, telegram_id: int
     ) -> None:
         """Send the number-match approval message."""
-        text = i18n.get(
-            "auth-push-text",
-            client_name=request.client_name,
-            client_domain=(
-                f" ({request.client_domain})" if request.client_domain else ""
-            ),
-            device=request.device_hint or "—",
-        )
+        text = self._push_text(request, i18n)
         try:
             message = await self.bot.send_message(
                 telegram_id,
@@ -220,6 +219,12 @@ class AuthRequestConsumer:
                     "subject": request.user_id,
                     "numbers": request.numbers,
                     "client": request.client_name,
+                    "v": request.v,
+                    "mode": request.consent_mode,
+                    "scopes": [
+                        {"id": scope.id, "title": scope.title}
+                        for scope in request.scopes
+                    ],
                 }
             ),
             ex=ttl,
@@ -229,6 +234,34 @@ class AuthRequestConsumer:
         )
         self._expiry_tasks.add(task)
         task.add_done_callback(self._expiry_tasks.discard)
+
+    def _push_text(self, request: AuthRequest, i18n: I18nContext) -> str:
+        """Describe who asks, from where and for what."""
+        domain = f" ({request.client_domain})" if request.client_domain else ""
+        if request.v == 1:
+            return i18n.get(
+                "auth-push-text",
+                client_name=request.client_name,
+                client_domain=domain,
+                device=request.device_hint or "—",
+            )
+        extra = ""
+        if request.app and not request.app.reviewed:
+            extra += "\n" + i18n.get("auth-push-unreviewed")
+        if request.scopes:
+            extra += i18n.get(
+                "auth-push-permissions",
+                list="\n".join(f"• {scope.title}" for scope in request.scopes),
+            )
+        return i18n.get(
+            "auth-push-text-v2",
+            client_name=request.client_name,
+            client_domain=domain,
+            device=request.device or request.device_hint or "—",
+            place=", ".join(filter(None, (request.city, request.country))) or "—",
+            ip=request.ip or "—",
+            extra=extra,
+        )
 
     async def _expire(
         self,

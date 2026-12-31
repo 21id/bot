@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,8 +20,24 @@ class AuthOutcome(StrEnum):
     DELIVERY_FAILED = "delivery_failed"
 
 
+class AppInfo(BaseModel):
+    """App asking the student to sign in."""
+
+    name: str
+    domain: str
+    reviewed: bool
+
+
+class ScopeInfo(BaseModel):
+    """Requested permission, titled in the student's language."""
+
+    id: str
+    title: str
+    sensitive: bool
+
+
 class AuthRequest(BaseModel):
-    """Message from stream 21id:auth:requests (contract v1)."""
+    """Message from stream 21id:auth:requests (contract v1, or v2 pushes)."""
 
     v: int
     type: AuthRequestType
@@ -36,3 +53,12 @@ class AuthRequest(BaseModel):
     device_hint: str = ""
     locale: str = ""
     expires_at: int
+    # v2 push_approve only
+    ip: str = ""
+    city: str | None = None
+    country: str | None = None
+    device: str = ""
+    app: AppInfo | None = None
+    scopes: list[ScopeInfo] = Field(default_factory=list)
+    # "chat": allow or decline here; "page": only on the web page
+    consent_mode: Literal["none", "chat", "page"] = "none"

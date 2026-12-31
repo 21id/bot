@@ -1,6 +1,11 @@
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.routers.chat.community.join_links import (
+    allows_link,
+    claim_use,
+    mark_passed,
+)
 from app.domain.user.user import User
 from app.domain.verification.method import VerificationMethod
 from app.infrastructure.s21.v1.models.responses.student import ParticipantV1DTO
@@ -12,6 +17,7 @@ from app.bot.routers.user.registration.keyboards import (
 from app.bot.routers.user.menu.keyboard import menu as menu_kb
 from app.bot.i18n.core import I18nContext
 from app.bot.utilities.email_otp import registration_subject
+from app.bot.workers import broadcasts
 
 from aiogram import F, Bot
 from aiogram.exceptions import TelegramAPIError
@@ -45,6 +51,7 @@ async def code_verification(  # noqa: C901
 
     user_tg_id = message.from_user.id
     keyboard = None
+    registered = False
 
     result = await container.verification_service.check(
         VerificationMethod.EMAIL_OTP,
@@ -140,7 +147,7 @@ async def code_verification(  # noqa: C901
         joined_chat = False
         if await state.get_value("is_joining_chat"):
             joined_chat = await approve_pending_join(
-                message, bot, state, container, user, i18n
+                message, bot, state, container, stored or user, i18n
             )
         try:
             campus = user.campus.short_name if user.campus else "-"
@@ -153,10 +160,13 @@ async def code_verification(  # noqa: C901
             sentry_sdk.capture_exception(e)
 
         text = i18n.get("verification-success", nickname=student.login)
-        keyboard = menu_kb.get(i18n)
+        keyboard = menu_kb.registered(i18n)
+        registered = not (verified_owner and verified_owner.is_verified)
         await state.clear()
 
     await message.reply(text, reply_markup=keyboard)
+    if registered:
+        await broadcasts.enqueue_welcome(container, {"telegram_id": user_tg_id})
 
 
 async def approve_pending_join(
@@ -175,7 +185,17 @@ async def approve_pending_join(
         return False
     chat_id = int(pending_chat_id)
     chat = await container.chat_service.get_by_telegram_id(chat_id)
-    if not chat or not chat.allows(user.parallel):
+    user = await container.student_sync.refresh(user)
+    pending = await container.mongo.db["web_community_join_requests"].find_one(
+        {"chat_id": chat_id, "telegram_id": user_tg_id}
+    )
+    invite_link = pending.get("invite_link") if pending else None
+    if (
+        not chat
+        or not chat.is_configured
+        or not await allows_link(container, chat, user, invite_link)
+        or not await claim_use(container, chat, invite_link, user)
+    ):
         try:
             await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
         except TelegramAPIError as e:
@@ -183,6 +203,8 @@ async def approve_pending_join(
         await message.answer(i18n.get("verification-join-error"))
         return False
 
+    # The e-mail code just proved a person, so no captcha on top
+    await mark_passed(container, chat_id, user_tg_id)
     try:
         return await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_tg_id))
     except TelegramAPIError as e:

@@ -51,6 +51,12 @@ class User(BaseModel_):
     migration_attempts: Annotated[dict | None, OmitIfNone()] = None
     language: Annotated[str | None, OmitIfNone()] = None
 
+    # Platform snapshot, refreshed from School 21
+    school_synced_at: Annotated[datetime | None, OmitIfNone()] = None
+
+    # Set when the student blocks the bot, cleared when they unblock it
+    bot_blocked_at: Annotated[datetime | None, OmitIfNone()] = None
+
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     verified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -58,3 +64,12 @@ class User(BaseModel_):
     def is_invited(self) -> bool:
         """Check if user has a pending invite."""
         return bool(self.invite_otp) and not self.is_verified
+
+    @property
+    def invite_expired(self) -> bool:
+        """Check if the pending invite can no longer be used."""
+        return bool(
+            self.is_invited
+            and self.invite_expires_at
+            and self.invite_expires_at < datetime.now(UTC)
+        )

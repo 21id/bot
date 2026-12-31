@@ -10,6 +10,7 @@ from app.bot.routers.user.registration.states import RegistrationStates
 from app.bot.filters.user_verified import UserVerified
 from app.bot.i18n.core import I18nContext
 
+from aiogram import Bot
 from aiogram.types import CallbackQuery
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -28,6 +29,7 @@ async def start(
     state: FSMContext,
     i18n: I18nContext,
     container: Container,
+    bot: Bot,
     callback_data: StartRegistration | None = None,
 ) -> None:
     """Registration start."""
@@ -41,7 +43,7 @@ async def start(
 
     if isinstance(callback_data, StartRegistration) and callback_data.approve_join:
         chat_id = callback_data.join_chat_id
-        chat_title = callback_data.join_chat_title
+        chat_title = await callback_data.chat_title(bot)
         await state.update_data(
             is_joining_chat=True, chat_id=chat_id, chat_title=chat_title
         )

@@ -8,7 +8,6 @@ class MongoClient:
 
     def __init__(self, uri: str, db_name: str) -> None:
         """Initialize MongoDB client."""
-        # Params check
         if not all([uri, db_name]):
             raise ValueError("uri and db_name are required")
 
@@ -19,10 +18,6 @@ class MongoClient:
         """Return users collection from database."""
         return self.db["user"]
 
-    def campus(self) -> AsyncIOMotorCollection:
-        """Return campus collection from database."""
-        return self.db["campus"]
-
     def chat(self) -> AsyncIOMotorCollection:
         """Return chats collection from database."""
         return self.db["chat"]
@@ -30,7 +25,3 @@ class MongoClient:
     def mass_invite(self) -> AsyncIOMotorCollection[dict[str, Any]]:
         """Return mass-invite links collection from database."""
         return self.db["mass_invite"]
-
-    def notification_requests(self) -> AsyncIOMotorCollection[dict[str, Any]]:
-        """Return notification requests collection from database."""
-        return self.db["notification_request"]

@@ -3,6 +3,7 @@ from os import getenv
 
 from app.bootstrap import bootstrap
 from app.bot.bot import main as start_bot
+from app.utilities.telemetry import sanitize_event
 
 import sentry_sdk
 
@@ -63,6 +64,21 @@ def _check_params(
         raise Exception("SMTP params is required")
 
 
+def moderation_admin_id(value: str | None) -> int | None:
+    """Read MODERATION_ADMIN_ID: None when unset, 0 when it cannot be used.
+
+    A wrong value only switches moderation off; the bot still starts.
+    """
+    if not value:
+        return None
+    if value.isascii() and value.isdigit() and int(value):
+        return int(value)
+    error = "MODERATION_ADMIN_ID is not a Telegram ID: moderation is disabled"
+    sentry_sdk.capture_message(error, level="error")
+    print(error)
+    return 0
+
+
 async def main(
     s21api_base_url: str,
     s21api_auth_url: str,
@@ -87,6 +103,7 @@ async def main(
     webhook_secret_previous: str | None,
     webhook_listen_host: str,
     webhook_listen_port: int,
+    moderation_admin_id: int | None = None,
 ) -> None:
     """Logging in School 21 API and starting the Telegram bot."""
     _check_params(
@@ -127,6 +144,7 @@ async def main(
         redis_password=redis_password,
         auth_channel_secret=auth_channel_secret,
         admin_id=admin_id,
+        moderation_admin_id=moderation_admin_id,
     )
 
     webhook_path = "/telegram/webhook"
@@ -148,8 +166,11 @@ if __name__ == "__main__":
             dsn=getenv("SENTRY_DSN"),
             environment=getenv("ENVIRONMENT", "production"),
             traces_sample_rate=0,
+            profiles_sample_rate=0,
             send_default_pii=False,
             include_local_variables=False,
+            max_breadcrumbs=0,
+            before_send=sanitize_event,
         )
 
     # Integer params check (before casting)
@@ -207,5 +228,6 @@ if __name__ == "__main__":
             webhook_secret_previous=getenv("WEBHOOK_SECRET_TOKEN_PREVIOUS") or None,
             webhook_listen_host=getenv("WEBHOOK_LISTEN_HOST", "0.0.0.0"),
             webhook_listen_port=webhook_listen_port_,
+            moderation_admin_id=moderation_admin_id(getenv("MODERATION_ADMIN_ID")),
         )
     )

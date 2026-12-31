@@ -1,3 +1,4 @@
+from app.bot.i18n.core import I18nContext
 from app.bot.routers.user.registration.callback import StartRegistration
 
 from aiogram.utils.keyboard import (
@@ -7,15 +8,15 @@ from aiogram.utils.keyboard import (
 )
 
 
-def get(chat_id: int, chat_title: str) -> InlineKeyboardMarkup:
+def get(i18n: I18nContext, chat_id: int) -> InlineKeyboardMarkup:
     """Creating inline keyboard for join request message."""
     builder = InlineKeyboardBuilder()
 
     builder.row(
         InlineKeyboardButton(
-            text="➡️️ Start verification",
+            text=i18n.get("btn-start-verification"),
             callback_data=StartRegistration(
-                approve_join=True, join_chat_id=chat_id, join_chat_title=chat_title
+                approve_join=True, join_chat_id=chat_id
             ).pack(),
         )
     )

@@ -9,7 +9,6 @@ class MassInviteRepository:
 
     def __init__(self, client: MongoClient | None) -> None:
         """Initialize Mass-invite Repository."""
-        # Params check
         if client is None:
             raise ValueError("MongoDB client is required")
 

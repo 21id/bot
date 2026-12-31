@@ -4,7 +4,6 @@ on:
   push:
     branches: [develop, main]
   pull_request:
-    branches: [develop, main]
   workflow_dispatch:
 
 permissions:
@@ -20,29 +19,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.12.5"
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: "requirements*.txt"
+          enable-cache: true
 
-      # pip >= 26.2.2 drops the compromised emSign CA (eMudhra incident, Oct 2026)
-      - name: Upgrade pip
-        run: python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
-
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+      - name: Install locked dependencies
+        run: uv sync --locked
 
       - name: Run flake8
-        run: flake8 app
+        run: uv run --no-sync flake8 app
 
       - name: Check formatting with black
-        run: black --check app
+        run: uv run --no-sync black --check app
 
       - name: Type-check new notification, community and invite code
         run: >-
-          mypy --follow-imports=silent
+          uv run --no-sync mypy --follow-imports=silent
           app/domain/notification app/domain/mass_invite
           app/domain/mass_forward app/bot/webhook.py
           app/bot/routers/admin/handlers/mass_forward.py
@@ -58,7 +53,7 @@ jobs:
       - name: Report full strict mypy results
         # Report existing typing errors while they are resolved.
         continue-on-error: true
-        run: mypy app
+        run: uv run --no-sync mypy app
 
   docker-build:
     runs-on: ubuntu-latest
@@ -75,28 +70,33 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # Codecov OIDC upload
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.12.5"
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: "requirements*.txt"
+          enable-cache: true
 
-      # pip >= 26.2.2 drops the compromised emSign CA (eMudhra incident, Oct 2026)
-      - name: Upgrade pip
-        run: python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
-
-      - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+      - name: Install locked dependencies
+        run: uv sync --locked
 
       - name: Verify integration test prerequisites
-        run: python -c 'import docker; assert docker.from_env().ping()'
+        run: uv run --no-sync python -c 'import docker; assert docker.from_env().ping()'
 
-      - name: Run unit and integration tests
-        run: scripts/test.sh
+      - name: Run unit and integration tests with coverage (90% gate in pyproject.toml)
+        run: uv run --no-sync scripts/test.sh --cov --cov-report=term --cov-report=xml
+
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        if: always()
+        with:
+          use_oidc: true
+          files: coverage.xml
