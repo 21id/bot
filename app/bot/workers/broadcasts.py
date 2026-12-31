@@ -22,7 +22,13 @@ from aiogram.exceptions import (
     TelegramForbiddenError,
     TelegramRetryAfter,
 )
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import (
+    BufferedInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
 from pymongo import ReturnDocument
 from pymongo.errors import BulkWriteError
 
@@ -419,18 +425,68 @@ def _keyboard(
     return InlineKeyboardMarkup(inline_keyboard=keyboard) if keyboard else None
 
 
-async def _post(
-    bot: Bot, chat_id: int, text: str, broadcast: Row, language: str
+async def _photo(
+    container: Container, broadcast: Row
+) -> tuple[str | BufferedInputFile | None, str | None]:
+    """Return what to send and, for an upload, the hash to remember it by.
+
+    The photo is None without an image or when the stored image is missing.
+    """
+    if not (image := broadcast.get("image")):
+        return None, None
+    if broadcast.get("image_file_sha256") == image["sha256"]:
+        return broadcast["image_file_id"], None
+    stored = await container.mongo.db["broadcast_images"].find_one(
+        {"_id": broadcast["_id"]}
+    )
+    if stored is None:
+        return None, None
+    return BufferedInputFile(stored["data"], filename="image.jpg"), stored["sha256"]
+
+
+async def _remember_photo(
+    container: Container, broadcast: Row, message: Message, sha256: str | None
 ) -> None:
+    """Keep Telegram's id so later sends reuse the upload until the image changes."""
+    if sha256 is None:
+        return
+    await container.mongo.db["broadcasts"].update_one(
+        {"_id": broadcast["_id"]},
+        {
+            "$set": {
+                "image_file_id": message.photo[-1].file_id,
+                "image_file_sha256": sha256,
+            }
+        },
+    )
+
+
+async def _post(
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    broadcast: Row,
+    language: str,
+    photo: str | BufferedInputFile | None,
+) -> Message:
+    async def post(markup: InlineKeyboardMarkup | None) -> Message:
+        if photo is None:
+            return await bot.send_message(
+                chat_id, text=text, parse_mode=None, reply_markup=markup
+            )
+        return await bot.send_photo(
+            chat_id, photo=photo, caption=text, parse_mode=None, reply_markup=markup
+        )
+
     markup = _keyboard(broadcast, language)
     try:
-        await bot.send_message(chat_id, text=text, parse_mode=None, reply_markup=markup)
+        return await post(markup)
     except TelegramBadRequest:
         plain = _keyboard(broadcast, language, icons=False)
         if plain == markup:
             raise
         # A custom emoji the bot may not use must not lose the message
-        await bot.send_message(chat_id, text=text, parse_mode=None, reply_markup=plain)
+        return await post(plain)
 
 
 async def _send(
@@ -446,8 +502,14 @@ async def _send(
     if not text:
         await _finish(container, collection, row, "failed", "empty")
         return
+    photo, upload = await _photo(container, broadcast)
+    if photo is None and broadcast.get("image"):
+        await _finish(container, collection, row, "failed", "image_missing")
+        return
     try:
-        await _post(bot, user["telegram_id"], text, broadcast, language)
+        message = await _post(
+            bot, user["telegram_id"], text, broadcast, language, photo
+        )
     except TelegramRetryAfter as e:
         delay = max(1, e.retry_after)
         await container.redis.set(SLOT, 1, ex=delay)
@@ -465,6 +527,7 @@ async def _send(
         await _finish(container, collection, row, "failed", "unconfirmed")
     else:
         await _finish(container, collection, row, "done")
+        await _remember_photo(container, broadcast, message, upload)
 
 
 async def run(container: Container, bot: Bot) -> None:

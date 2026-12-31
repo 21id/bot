@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Messages written on the web can carry one image, sent as a photo with the text as its caption.
 - Messages apps queue for moderation: the moderator (`MODERATION_ADMIN_ID`) approves or rejects them in Telegram, approved ones reach a student, tribe or wave, and the author is told the decision.
 - Invitations an administrator resends from the web; every invitation letter is kept for 30 days.
 - Broadcasts carry rows of link and mini-app buttons with styles and custom emoji.
