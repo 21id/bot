@@ -265,11 +265,14 @@ def _signin_notice(
         return " ".join(str(row.get(key) or "").split())[:120]
 
     place = ", ".join(part for part in (value("city"), value("country")) if part)
+    # An unknown place is not shown as one: the address says more.
+    key = "signin-notice-ip" if value("ip") and not place else "signin-notice"
     text = i18n.get(
-        "signin-notice",
+        key,
         app=value("app_name") or "21ID Web",
         device=value("device") or "-",
         place=place or "-",
+        ip=value("ip"),
     )
     button = InlineKeyboardButton(
         text=i18n.get("btn-open-security"), web_app=WebAppInfo(url=SECURITY_URL)

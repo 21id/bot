@@ -17,6 +17,10 @@ students - to make process of finding other peers and joining School 21 communit
 easier
 
 
+## Sign-in from the web
+
+The portal opens `t.me/<bot>?start=si_<request>_<token>`. The bot shows where the sign-in was asked for and from which device, and asks to press the number that page shows; a wrong number or "It wasn't me" refuses the request. The bot warns not to continue with a link somebody else sent. For everyone, linked or not, it then passes on the nickname it knows, or asks for it, and the browser proves it by school email. The bot creates and links nothing here. The message gives the device, IP address and approximate place, and keeps a "This was not me" button. After one confirmation it ends the request. From the student's connected Telegram it also signs the account out everywhere, has the portal take back what was added since, and reports when that is done; from any other it ends only the session the request opened. A second account opening the same link stops the request. One request takes one Telegram account, and one account may open 10 in ten minutes.
+
 ## Contributing
 We'd love for you to create **pull requests from the development branch (develop)**. 
 Latest releases are created from the _main branch_.

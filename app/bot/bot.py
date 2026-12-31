@@ -3,9 +3,11 @@ from pathlib import Path
 
 from app.bootstrap import Container
 from app.infrastructure.auth_channel.consumer import AuthRequestConsumer
+from app.bot.middlewares.deletion_lock import lock_deleting_accounts
 from app.bot.middlewares.error_handler import ErrorMiddleware
 from app.bot.routers import register_handlers
 from app.bot.commands import set_commands
+from app.bot.workers import account_deletion as account_deletion_worker
 from app.bot.routers.chat.community import worker as community_worker
 from app.bot.routers.user.web_account import worker as web_account_worker
 from app.bot.i18n.core import I18nCore
@@ -45,6 +47,7 @@ async def main(
     )
     dispatcher.update.middleware(ErrorMiddleware(admin_id=container.admin_id))
     dispatcher.update.middleware(I18nMiddleware(i18n_core))
+    dispatcher.update.middleware(lock_deleting_accounts)
     bot = Bot(token=botapi_token)
 
     register_handlers(dispatcher)
@@ -53,6 +56,7 @@ async def main(
     consumer_task = asyncio.create_task(consumer.run())
     web_account_task = asyncio.create_task(web_account_worker.run(container, bot))
     community_task = asyncio.create_task(community_worker.run(container, bot))
+    deletion_task = asyncio.create_task(account_deletion_worker.run(container, bot))
 
     runner: web.AppRunner | None = None
     try:
@@ -87,8 +91,13 @@ async def main(
         consumer_task.cancel()
         web_account_task.cancel()
         community_task.cancel()
+        deletion_task.cancel()
         await asyncio.gather(
-            consumer_task, web_account_task, community_task, return_exceptions=True
+            consumer_task,
+            web_account_task,
+            community_task,
+            deletion_task,
+            return_exceptions=True,
         )
         await bot.session.close()
         await container.s21api_client.close()

@@ -16,6 +16,7 @@ def register_sub_routers() -> Router:
         language,
         mass_invite,
         web_account,
+        web_signin,
         report,
         terminal_scan,
         room_qr,
@@ -26,6 +27,7 @@ def register_sub_routers() -> Router:
     routers = [
         community_join,
         web_account.router,
+        web_signin.router,
         report.router,
         terminal_scan.router,
         room_qr.router,

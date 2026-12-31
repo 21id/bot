@@ -3,6 +3,7 @@ import asyncio
 from app.bootstrap import Container
 from app.bot.workers import broadcasts
 from app.bot.routers.user.web_account.delivery import deliver_next
+from app.bot.routers.user.web_signin.report import report_undone
 from app.bot.routers.user.search.delivery import deliver_pending
 from app.bot.routers.user.web_account.keyboard import test_invite as test_invite_kb
 
@@ -19,6 +20,7 @@ async def run(container: Container, bot: Bot) -> None:
             _notify_next(container, bot),
             deliver_next(container, bot),
             deliver_pending(container, bot),
+            report_undone(container, bot),
             return_exceptions=True,
         )
         for result in results:

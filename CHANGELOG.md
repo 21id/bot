@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Sign in to the web with Telegram by a link: the bot shows the request, asks for the number shown on the page and passes on the School 21 nickname. "This was not me" ends that sign-in; from the student's connected Telegram it also signs out everywhere, takes back what was added since and reports when done.
 - Join check: a private question with buttons, per chat (`/captcha on|off`).
 - `/warn`, `/unwarn`, `/warns`, `/resetwarns`, with `/warnlimit` and `/warnaction`.
 - `/newlink`, `/links`, `/revokelink`: filtered private links whose Telegram invite only the bot shows.

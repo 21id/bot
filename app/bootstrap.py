@@ -26,6 +26,7 @@ from app.infrastructure.verification.email_otp import (
 )
 from app.infrastructure.terminal_login import TerminalLogins
 from app.infrastructure.web_accounts import WebAccounts
+from app.infrastructure.web_signins import WebSignins
 
 from redis.asyncio import Redis
 
@@ -57,6 +58,11 @@ class Container:
     def student_sync(self) -> StudentSync:
         """Platform refresh of stored students."""
         return StudentSync(self.user_service, self.s21api_client, self.communities)
+
+    @cached_property
+    def web_signins(self) -> WebSignins:
+        """Portal requests to sign in with Telegram."""
+        return WebSignins(self.mongo)
 
     @cached_property
     def terminal_logins(self) -> TerminalLogins:
