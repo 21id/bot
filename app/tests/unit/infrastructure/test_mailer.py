@@ -1,6 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock
 
-from app.infrastructure.mailer.client import MailerClient
+from app.infrastructure.mailer.client import DeliveryUnknownError, MailerClient
 
 import aiosmtplib
 import pytest
@@ -12,6 +12,7 @@ def make_mailer(rendered: str = "<p>hi</p>", connected: bool = True):
     smtp = MagicMock()
     smtp.is_connected = connected
     smtp.send_message = AsyncMock(return_value=({}, "OK"))
+    smtp.noop = AsyncMock()
     smtp.connect = AsyncMock()
     smtp.login = AsyncMock()
     smtp.quit = AsyncMock()
@@ -84,7 +85,7 @@ async def test_crlf_in_recipient_rejected(to):
 async def test_reconnects_and_resends_once_on_smtp_error():
     mailer, smtp = make_mailer()
     smtp.send_message.side_effect = [
-        aiosmtplib.SMTPServerDisconnected("gone"),
+        aiosmtplib.SMTPDataError(451, "try later"),
         ({}, "OK"),
     ]
     await mailer.send_mail_html(to="a@b.c", subject="s", message_html="<p/>")
@@ -103,3 +104,23 @@ async def test_connects_when_disconnected():
 def test_init_requires_connected_client():
     with pytest.raises(Exception, match="connect"):
         make_mailer(connected=False)
+
+
+async def test_dead_idle_connection_is_replaced_before_sending():
+    mailer, smtp = make_mailer()
+    smtp.noop.side_effect = aiosmtplib.SMTPServerDisconnected("idle")
+    await mailer.send_mail_html(to="a@b.c", subject="s", message_html="<p/>")
+    smtp.connect.assert_awaited_once()
+    smtp.send_message.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [aiosmtplib.SMTPServerDisconnected("gone"), aiosmtplib.SMTPReadTimeoutError("t")],
+)
+async def test_unknown_outcome_is_not_resent(error):
+    mailer, smtp = make_mailer()
+    smtp.send_message.side_effect = error
+    with pytest.raises(DeliveryUnknownError):
+        await mailer.send_mail_html(to="a@b.c", subject="s", message_html="<p/>")
+    smtp.send_message.assert_awaited_once()

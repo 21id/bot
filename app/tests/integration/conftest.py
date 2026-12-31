@@ -1,5 +1,6 @@
 import os
 import uuid
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from app.bootstrap import Container
@@ -20,11 +21,16 @@ from app.infrastructure.verification.email_otp import (
     MigrationOtpProvider,
 )
 from app.infrastructure.web_accounts import WebAccounts
+from app.infrastructure.mailer.renderer import TemplateRenderer
 
 import pytest
 from redis.asyncio import Redis
 
 from .telegram import Telegram
+
+TEMPLATES = str(
+    Path(__file__).parents[2] / "infrastructure" / "mailer" / "templates" / "rendered"
+)
 
 
 def _docker_available() -> bool:
@@ -108,6 +114,8 @@ def user_service(migrated_mongo) -> UserService:
 def mailer():
     m = MagicMock()
     m.send_from_template = AsyncMock(return_value=True)
+    m.render = TemplateRenderer(TEMPLATES).render
+    m.send_mail_html = AsyncMock(return_value=({}, "OK"))
     return m
 
 

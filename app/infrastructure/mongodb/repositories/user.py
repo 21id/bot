@@ -1,3 +1,4 @@
+from datetime import datetime
 import re
 from typing import Any
 from bson import ObjectId
@@ -51,6 +52,31 @@ class UserRepository:
         return self.collection.find(
             {"nickname": {"$regex": re.escape(partial_nickname), "$options": "i"}}
         ).limit(limit)
+
+    async def restore_invite(
+        self,
+        nickname: str,
+        token: str,
+        previous: str | None,
+        expires_at: datetime | None,
+    ) -> None:
+        """Put back the invite that `token` replaced."""
+        key = {"nickname": nickname, "invite_otp": token, "is_verified": {"$ne": True}}
+        if previous is None:
+            await self.collection.update_one(
+                key, {"$unset": {"invite_otp": "", "invite_expires_at": ""}}
+            )
+        else:
+            await self.collection.update_one(
+                key,
+                {"$set": {"invite_otp": previous, "invite_expires_at": expires_at}},
+            )
+
+    async def delete_invited(self, nickname: str, token: str) -> None:
+        """Remove an unverified profile that exists only for this invite."""
+        await self.collection.delete_one(
+            {"nickname": nickname, "invite_otp": token, "is_verified": {"$ne": True}}
+        )
 
     async def upsert_by_uuid(
         self, user_data: dict, user_uuid: str | None = None

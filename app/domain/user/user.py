@@ -64,3 +64,12 @@ class User(BaseModel_):
     def is_invited(self) -> bool:
         """Check if user has a pending invite."""
         return bool(self.invite_otp) and not self.is_verified
+
+    @property
+    def invite_expired(self) -> bool:
+        """Check if the pending invite can no longer be used."""
+        return bool(
+            self.is_invited
+            and self.invite_expires_at
+            and self.invite_expires_at < datetime.now(UTC)
+        )

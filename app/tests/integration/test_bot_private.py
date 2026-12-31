@@ -474,10 +474,11 @@ async def test_inline_search_finds_students_and_offers_invites(telegram, me, mai
     calls = await telegram.press(ME, button.callback_data)
     assert answers(calls) == [telegram.text("invite-sent", nickname="newbie")]
     invited = await telegram.container.user_service.get_by_nickname("newbie")
-    mail = mailer.send_from_template.await_args.kwargs
+    mail = mailer.send_mail_html.await_args.kwargs
     assert not invited.is_verified
-    assert mail["context"]["verification_code"] == invited.invite_otp
-    assert mail["context"]["invitee_nickname"] == "me"
+    assert mail["to"] == "newbie@student.21-school.ru"
+    assert f"start={invited.invite_otp}" in mail["message_html"]
+    assert "me has invited you" in mail["message_html"]
 
     [result] = await inline(telegram, ME, "newbie")
     assert result.reply_markup is None or (
@@ -495,9 +496,9 @@ async def test_invitation_that_cannot_be_sent_stores_nothing(telegram, mailer, p
         None if problem == "unknown" else school_student("newbie")
     )
     if problem == "unsent":
-        mailer.send_from_template.return_value = False
+        mailer.send_mail_html.return_value = ({"x": (550, "no")}, "")
     elif problem == "smtp":
-        mailer.send_from_template.side_effect = OSError("down")
+        mailer.send_mail_html.side_effect = OSError("down")
     if problem != "stranger":
         await telegram.student(ME, "me")
 

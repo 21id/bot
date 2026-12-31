@@ -237,6 +237,23 @@ class UserService:
         if not result.matched_count:
             raise DuplicateUserError()
 
+    async def restore_invite(
+        self,
+        nickname: str,
+        token: str,
+        previous: str | None,
+        expires_at: datetime | None,
+    ) -> None:
+        """Take back an invite that was never mailed.
+
+        Nothing changes if the student registered or got another invite since.
+        """
+        await self.repo.restore_invite(nickname, token, previous, expires_at)
+
+    async def delete_invited(self, nickname: str, token: str) -> None:
+        """Remove a profile created for an invite that was never mailed."""
+        await self.repo.delete_invited(nickname, token)
+
     async def add_community(self, user_id: str, community_id: str) -> None:
         """Add a chat ID to the profile without duplicating membership."""
         await self.repo.update(user_id, {"$addToSet": {"communities": community_id}})

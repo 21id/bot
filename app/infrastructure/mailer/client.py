@@ -8,6 +8,10 @@ import sentry_sdk
 from aiosmtplib import SMTPResponse
 
 
+class DeliveryUnknownError(aiosmtplib.SMTPException):
+    """The connection failed mid-send: the server may have accepted the letter."""
+
+
 class MailerClient:
     """Email sender client."""
 
@@ -86,6 +90,16 @@ class MailerClient:
         await self.smtp_client.connect()
         await self.smtp_client.login(self.login, self.password)
 
+    async def _ensure_connected(self) -> None:
+        """Replace a connection that died while idle, before a letter goes."""
+        if self.smtp_client.is_connected:
+            try:
+                await self.smtp_client.noop()
+                return
+            except aiosmtplib.SMTPException:
+                pass
+        await self._reconnect()
+
     async def close(self) -> None:
         """Close SMTP connection, ignoring errors."""
         try:
@@ -114,22 +128,36 @@ class MailerClient:
         msg.add_alternative(message_html, subtype="html")
 
         async with self._lock:
+            await self._ensure_connected()
+
             try:
-                if not self.smtp_client.is_connected:
-                    await self.smtp_client.connect()
-                    await self.smtp_client.login(self.login, self.password)
-
-                return await self.smtp_client.send_message(msg)
-
+                return await self._submit(msg)
+            except DeliveryUnknownError:
+                raise
             except aiosmtplib.SMTPException as e:
                 sentry_sdk.add_breadcrumb(
                     category="smtp",
                     level="warning",
                     message=f"SMTP send failed, reconnecting: {type(e).__name__}",
                 )
-                # Force reconnecting and resending once
+                # The server refused it, so resending once cannot duplicate it
                 await self._reconnect()
-                return await self.smtp_client.send_message(msg)
+                return await self._submit(msg)
+
+    async def _submit(self, msg: EmailMessage) -> tuple[dict[str, SMTPResponse], str]:
+        try:
+            return await self.smtp_client.send_message(msg)
+        except (
+            aiosmtplib.SMTPServerDisconnected,
+            aiosmtplib.SMTPTimeoutError,
+        ) as e:
+            raise DeliveryUnknownError(type(e).__name__) from e
+
+    def render(self, template_name: str, context: dict[str, str]) -> str:
+        """Render a letter without sending it, so it can be stored."""
+        return self.template_renderer.render(
+            template_name=template_name, context=context
+        )
 
     async def send_from_template(
         self,
