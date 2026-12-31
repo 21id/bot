@@ -190,6 +190,9 @@
   "admin-mass-forward-started": "⏳ Ба {count} корбар фиристода истодааст…",
   "admin-mass-forward-done": "✅ Паёми оммавӣ анҷом ёфт.\n\nРасонида шуд: {sent}\nДастнорас: {unreachable}\nХатоҳо: {failed}\nФосилаҳо аз сабаби маҳдудият: {retries}",
   "find-result": "🔎 Ин донишҷӯе, ки ҷустуҷӯ кардед\n\n👤 {nickname}\n🏫 {campus} · мавҷи {wave} · {track}",
+  "find-staff": "🔎 Ин аккаунтест, ки ҷустуҷӯ кардед\n\n👤 {nickname}\n🪪 21ID · {role}",
+  "staff-adm": "Маъмурият",
+  "staff-sup": "Дастгирӣ",
   "find-tribe": "🛡 Трайб: {tribe}",
   "track-core": "core",
   "track-intensive": "интенсив",
@@ -423,6 +426,7 @@
   "moderation-signed": "✍️ Бо имзо",
   "moderation-anonymous": "🕵️ Беном",
   "moderation-secret": "🕵️ То ёфтан махфӣ",
+  "moderation-card": "📣 Табрикнома ба ҳама\nАз: {sender}",
   "moderation-tree": "🎄 Дар арча ба ҳамаи корбарони барнома намоён мешавад",
   "moderation-audience-user": "Ба донишҷӯ: {value}",
   "moderation-audience-tribe": "Ба трайб: {value}",
@@ -439,5 +443,7 @@
   "moderation-author-rejected": "❌ Паёми шумо дар {app} рад шуд.",
   "moderated-header-signed": "💌 {sender} ба шумо дар {app} навишт:",
   "moderated-header-secret": "💌 Касе ба шумо дар {app} навишт:",
+  "moderated-header-official": "{sender} · аз ҷониби маъмурияти 21ID фиристода шуд",
+  "essential-email-footer": "Шумо ин мактубро гирифтед, зеро 21ID ба шумо дар Telegram навишта натавонист. Паём дар портали 21ID низ ҳаст.",
   "btn-moderated-open": "Кушодани барнома"
 }

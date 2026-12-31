@@ -5,7 +5,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- Staff accounts without a School 21 login: they join by an invite link, are left out of inline search and platform refresh, and never get letters at the student domain.
 - Messages written on the web can carry one image, sent as a photo with the text as its caption.
+- Essential broadcasts: a student Telegram cannot reach gets one email to the school address, at most `ESSENTIAL_EMAIL_DAILY_LIMIT` (200) a day.
+- App messages and moderated cards can carry an image, also shown to the moderator.
+- An official card from the administration reaches everyone under a header naming who sent it.
 - Messages apps queue for moderation: the moderator (`MODERATION_ADMIN_ID`) approves or rejects them in Telegram, approved ones reach a student, tribe or wave, and the author is told the decision.
 - Invitations an administrator resends from the web; every invitation letter is kept for 30 days.
 - Broadcasts carry rows of link and mini-app buttons with styles and custom emoji.

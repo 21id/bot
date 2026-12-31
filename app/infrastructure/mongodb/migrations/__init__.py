@@ -16,6 +16,7 @@ from app.infrastructure.mongodb.migrations import (
     m012_broadcasts,
     m013_chat_management,
     m014_invitations_moderation,
+    m015_message_classes,
 )
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -36,6 +37,7 @@ MIGRATIONS: list[tuple[str, Callable[[AsyncIOMotorDatabase], Awaitable[None]]]] 
     ("012_broadcasts", m012_broadcasts.migrate),
     ("013_chat_management", m013_chat_management.migrate),
     ("014_invitations_moderation", m014_invitations_moderation.migrate),
+    ("015_message_classes", m015_message_classes.migrate),
 ]
 
 

@@ -3,10 +3,14 @@
 The web stores the broadcast; this worker expands the audience into one delivery
 row per student and sends them. A row is claimed before the send and never sent
 again when the outcome is unknown, so a restart cannot repeat a message.
+
+An essential broadcast also reaches students Telegram cannot: their row moves to
+the email queue, which sends one letter to the school address under a daily limit.
 """
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+import os
 from typing import Any
 
 import sentry_sdk
@@ -14,6 +18,7 @@ import sentry_sdk
 from app.bootstrap import Container
 from app.bot.routers.admin.handlers import mass_forward
 from app.domain.mass_forward.delivery import SEND_INTERVAL
+from app.infrastructure.mailer.client import DeliveryUnknownError
 
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -29,10 +34,15 @@ from aiogram.types import (
     Message,
     WebAppInfo,
 )
+from aiosmtplib import SMTPException
 from pymongo import ReturnDocument
 from pymongo.errors import BulkWriteError
 
 SLOT = "rl:broadcast"
+# One fallback letter every two seconds, so sign-in codes keep the mail server
+EMAIL_SLOT = "rl:broadcast:email"
+EMAIL_INTERVAL = 2
+EMAIL_DAILY_LIMIT = 200
 # Longer TTLs on these keys mean another queue was told by Telegram to wait
 OTHER_SLOTS = ("rl:web-delivery:global", "rl:search-notice")
 # Sign-in and security notices go before any broadcast
@@ -160,18 +170,24 @@ async def expand_next(container: Container) -> bool:
         return False
 
     query = audience_query(broadcast.get("audience") or {})
-    query["telegram_id"] = {"$type": "number"}
+    if broadcast.get("delivery_class") != "essential":
+        query["telegram_id"] = {"$type": "number"}
     if after := broadcast.get("expanded_after"):
         query["_id"] = {"$gt": after}
     users = await (
-        db["user"].find(query, {"_id": 1}).sort("_id", 1).limit(BATCH).to_list(BATCH)
+        db["user"]
+        .find(query, {"_id": 1, "telegram_id": 1, "account_type": 1})
+        .sort("_id", 1)
+        .limit(BATCH)
+        .to_list(BATCH)
     )
-    added = 0
-    if users:
-        added = await insert_new(
-            container,
-            [_delivery(broadcast["_id"], user["_id"], "send", now) for user in users],
-        )
+    # Staff without Telegram have no school mailbox: the portal notice is all
+    rows = [
+        _delivery(broadcast["_id"], user["_id"], "send", now)
+        for user in users
+        if user.get("telegram_id") or not user.get("account_type")
+    ]
+    added = await insert_new(container, rows) if rows else 0
     update: Row = {"expanded": len(users) < BATCH}
     if users:
         update["expanded_after"] = users[-1]["_id"]
@@ -203,7 +219,7 @@ async def _finish_broadcasts(container: Container) -> None:
     db = container.mongo.db
     deliveries = db["broadcast_deliveries"]
     async for broadcast in db["broadcasts"].find(
-        {"status": "sending", "expanded": True}, {"_id": 1}
+        {"status": "sending", "expanded": True}, {"_id": 1, "delivery_class": 1}
     ):
         match = {"broadcast_id": broadcast["_id"], "reason": "send"}
         counted = {
@@ -215,20 +231,38 @@ async def _finish_broadcasts(container: Container) -> None:
                 ]
             )
         }
+        essential = broadcast.get("delivery_class") == "essential"
         if counted.get("pending") or counted.get("processing"):
+            # Letters over the daily limit wait for days and must not hold up
+            # the next message
+            if essential and not await deliveries.find_one(
+                {
+                    **match,
+                    "status": {"$in": ["pending", "processing"]},
+                    "channel": {"$ne": "email"},
+                },
+                {"_id": 1},
+            ):
+                await db["broadcasts"].update_one(
+                    {"_id": broadcast["_id"], "status": "sending"},
+                    {"$unset": {"sending": ""}},
+                )
             continue
+        counts = {
+            "total": sum(counted.values()),
+            "delivered": counted.get("done", 0),
+            "failed": counted.get("failed", 0),
+            "blocked": counted.get("blocked", 0),
+        }
+        if essential:
+            counts["emailed"] = counted.get("emailed", 0)
         await db["broadcasts"].update_one(
             {"_id": broadcast["_id"], "status": "sending"},
             {
                 "$set": {
                     "status": "sent",
                     "finished_at": datetime.now(UTC),
-                    "counts": {
-                        "total": sum(counted.values()),
-                        "delivered": counted.get("done", 0),
-                        "failed": counted.get("failed", 0),
-                        "blocked": counted.get("blocked", 0),
-                    },
+                    "counts": counts,
                 },
                 # The web allows one document with this marker at a time
                 "$unset": {"sending": ""},
@@ -315,7 +349,11 @@ async def _claim(container: Container) -> tuple[str, Row] | None:
         ),
     ):
         row = await container.mongo.db[name].find_one_and_update(
-            {"status": "pending", "available_at": {"$not": {"$gt": now}}},
+            {
+                "status": "pending",
+                "available_at": {"$not": {"$gt": now}},
+                "channel": {"$ne": "email"},
+            },
             {"$set": {"status": "processing", "claimed_at": now}},
             sort=order,
             return_document=ReturnDocument.AFTER,
@@ -380,10 +418,14 @@ async def _deliver(container: Container, bot: Bot, collection: str, row: Row) ->
         if reason == "welcome" and now - row["created_at"] < UNLINKED_LIMIT:
             await _release(container, collection, row, now + UNLINKED_RETRY)
         else:
-            await _finish(container, collection, row, "failed", "no_telegram")
+            await _unreachable(
+                container, collection, row, broadcast, user, "failed", "no_telegram"
+            )
         return True
     if user.get("bot_blocked_at"):
-        await _finish(container, collection, row, "blocked", "bot_blocked")
+        await _unreachable(
+            container, collection, row, broadcast, user, "blocked", "bot_blocked"
+        )
         return True
     if reason == "welcome" and not await container.redis.set(
         f"rl:broadcast:chat:{chat_id}", 1, nx=True, ex=1
@@ -425,33 +467,35 @@ def _keyboard(
     return InlineKeyboardMarkup(inline_keyboard=keyboard) if keyboard else None
 
 
-async def _photo(
-    container: Container, broadcast: Row
+async def photo_of(
+    container: Container, document: Row, images: str = "broadcast_images"
 ) -> tuple[str | BufferedInputFile | None, str | None]:
     """Return what to send and, for an upload, the hash to remember it by.
 
     The photo is None without an image or when the stored image is missing.
     """
-    if not (image := broadcast.get("image")):
+    if not (image := document.get("image")):
         return None, None
-    if broadcast.get("image_file_sha256") == image["sha256"]:
-        return broadcast["image_file_id"], None
-    stored = await container.mongo.db["broadcast_images"].find_one(
-        {"_id": broadcast["_id"]}
-    )
+    if document.get("image_file_sha256") == image["sha256"]:
+        return document["image_file_id"], None
+    stored = await container.mongo.db[images].find_one({"_id": document["_id"]})
     if stored is None:
         return None, None
     return BufferedInputFile(stored["data"], filename="image.jpg"), stored["sha256"]
 
 
-async def _remember_photo(
-    container: Container, broadcast: Row, message: Message, sha256: str | None
+async def remember_photo(
+    container: Container,
+    document: Row,
+    message: Message,
+    sha256: str | None,
+    collection: str = "broadcasts",
 ) -> None:
     """Keep Telegram's id so later sends reuse the upload until the image changes."""
     if sha256 is None:
         return
-    await container.mongo.db["broadcasts"].update_one(
-        {"_id": broadcast["_id"]},
+    await container.mongo.db[collection].update_one(
+        {"_id": document["_id"]},
         {
             "$set": {
                 "image_file_id": message.photo[-1].file_id,
@@ -459,6 +503,20 @@ async def _remember_photo(
             }
         },
     )
+
+
+async def post_message(
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    photo: str | BufferedInputFile | None,
+    **options: bool | str | InlineKeyboardMarkup | None,
+) -> Message:
+    """Send plain text, or a photo with the text as its caption."""
+    options.setdefault("parse_mode", None)
+    if photo is None:
+        return await bot.send_message(chat_id, text=text, **options)
+    return await bot.send_photo(chat_id, photo=photo, caption=text, **options)
 
 
 async def _post(
@@ -470,13 +528,7 @@ async def _post(
     photo: str | BufferedInputFile | None,
 ) -> Message:
     async def post(markup: InlineKeyboardMarkup | None) -> Message:
-        if photo is None:
-            return await bot.send_message(
-                chat_id, text=text, parse_mode=None, reply_markup=markup
-            )
-        return await bot.send_photo(
-            chat_id, photo=photo, caption=text, parse_mode=None, reply_markup=markup
-        )
+        return await post_message(bot, chat_id, text, photo, reply_markup=markup)
 
     markup = _keyboard(broadcast, language)
     try:
@@ -502,7 +554,7 @@ async def _send(
     if not text:
         await _finish(container, collection, row, "failed", "empty")
         return
-    photo, upload = await _photo(container, broadcast)
+    photo, upload = await photo_of(container, broadcast)
     if photo is None and broadcast.get("image"):
         await _finish(container, collection, row, "failed", "image_missing")
         return
@@ -519,7 +571,9 @@ async def _send(
         )
     except TelegramForbiddenError:
         await container.notification_service.set_bot_blocked(user["telegram_id"], True)
-        await _finish(container, collection, row, "blocked", "bot_blocked")
+        await _unreachable(
+            container, collection, row, broadcast, user, "blocked", "bot_blocked"
+        )
     except TelegramBadRequest:
         await _finish(container, collection, row, "failed", "rejected")
     except TelegramAPIError as e:
@@ -527,7 +581,152 @@ async def _send(
         await _finish(container, collection, row, "failed", "unconfirmed")
     else:
         await _finish(container, collection, row, "done")
-        await _remember_photo(container, broadcast, message, upload)
+        await remember_photo(container, broadcast, message, upload)
+
+
+async def _unreachable(
+    container: Container,
+    collection: str,
+    row: Row,
+    broadcast: Row,
+    user: Row,
+    status: str,
+    error_code: str,
+) -> None:
+    """Telegram cannot reach this student: close the row or move it to email.
+
+    Staff have no school address, so the portal notice is all they get.
+    """
+    if (
+        row.get("reason") != "send"
+        or broadcast.get("delivery_class") != "essential"
+        or user.get("account_type")
+        or not user.get("nickname")
+    ):
+        await _finish(container, collection, row, status, error_code)
+        return
+    await container.mongo.db[collection].update_one(
+        {"_id": row["_id"], "status": "processing"},
+        {
+            "$set": {
+                "status": "pending",
+                "channel": "email",
+                "available_at": datetime.now(UTC),
+            }
+        },
+    )
+
+
+def _email_limit() -> int:
+    return int(os.getenv("ESSENTIAL_EMAIL_DAILY_LIMIT") or EMAIL_DAILY_LIMIT)
+
+
+def _letter(container: Container, broadcast: Row, language: str, text: str) -> Row:
+    """Build the fallback letter: title, text and the first link button."""
+    title = " ".join(str(broadcast.get("title") or "21ID").split())
+    rows = broadcast.get("buttons") or []
+    if not rows and (legacy := broadcast.get("button")):
+        rows = [[{"type": "url", **legacy}]]
+    link = next((b for row in rows for b in row if b.get("type", "url") == "url"), None)
+    label = localized(link.get("labels") or {}, language) if link else None
+    footer = container.i18n_core.get_context(language).get("essential-email-footer")
+    context = {
+        "title": title,
+        "text": text,
+        "url": link["url"] if link else "",
+        "label": label or (link["url"] if link else ""),
+        "footer": footer,
+    }
+    plain = [title, text]
+    if link:
+        plain.append(f"{context['label']}: {link['url']}")
+    return {
+        "subject": title,
+        "message_html": container.mail_client.render("essential.html", context),
+        "message_text": "\n\n".join([*plain, footer]),
+    }
+
+
+async def _claim_letter(
+    container: Container, counter: str, limit: int, now: datetime
+) -> Row | None:
+    """Take the oldest waiting letter, if one may be sent right now."""
+    deliveries = container.mongo.db["broadcast_deliveries"]
+    due = {
+        "status": "pending",
+        "channel": "email",
+        "available_at": {"$not": {"$gt": now}},
+    }
+    if (
+        int(await container.redis.get(counter) or 0) >= limit
+        or not await deliveries.find_one(due, {"_id": 1})
+        or not await container.redis.set(EMAIL_SLOT, 1, nx=True, ex=EMAIL_INTERVAL)
+    ):
+        return None
+    return await deliveries.find_one_and_update(
+        due,
+        {"$set": {"status": "processing", "claimed_at": now}},
+        sort=[("available_at", 1)],
+        return_document=ReturnDocument.AFTER,
+    )
+
+
+async def _send_letter(container: Container, row: Row, to: str, letter: Row) -> None:
+    """Send a claimed letter and record the outcome."""
+    collection = "broadcast_deliveries"
+    try:
+        rejected, _ = await container.mail_client.send_mail_html(to=to, **letter)
+    except DeliveryUnknownError:
+        await _finish(container, collection, row, "failed", "unconfirmed")
+    except SMTPException as e:
+        # The error itself may carry the address
+        sentry_sdk.capture_message(f"essential email failed: {type(e).__name__}")
+        await _finish(container, collection, row, "failed", "email_rejected")
+    else:
+        if rejected:
+            await _finish(container, collection, row, "failed", "email_rejected")
+        else:
+            await _finish(container, collection, row, "emailed")
+
+
+async def email_next(container: Container) -> bool:
+    """Send one fallback letter; False when none may be sent right now.
+
+    A letter is claimed and counted against the daily limit before it is sent,
+    and a claim with an unknown outcome is never sent again.
+    """
+    db = container.mongo.db
+    now = datetime.now(UTC)
+    counter = f"rl:essential-email:{now:%Y-%m-%d}"
+    limit = _email_limit()
+    row = await _claim_letter(container, counter, limit, now)
+    if row is None:
+        return False
+    collection = "broadcast_deliveries"
+    broadcast = await db["broadcasts"].find_one({"_id": row["broadcast_id"]})
+    if broadcast is None or broadcast["status"] != "sending":
+        await _finish(container, collection, row, "failed", "canceled")
+        return True
+    user = await db["user"].find_one({"_id": row["user_id"], "is_verified": True})
+    if not user or user.get("account_type"):
+        await _finish(container, collection, row, "failed", "not_verified")
+        return True
+    language = user.get("language") or "en"
+    text = localized(broadcast.get("texts") or {}, language)
+    if not text:
+        await _finish(container, collection, row, "failed", "empty")
+        return True
+    letter = _letter(container, broadcast, language, text)
+    used = await container.redis.incr(counter)
+    await container.redis.expire(counter, 2 * 24 * 3600)
+    if used > limit:
+        # Another replica took the last one of today
+        await _release(container, collection, row, row["available_at"])
+        return False
+    await _send_letter(
+        container, row, f"{user['nickname']}@student.21-school.ru", letter
+    )
+    return True
 
 
 async def run(container: Container, bot: Bot) -> None:
@@ -535,7 +734,8 @@ async def run(container: Container, bot: Bot) -> None:
     while True:
         try:
             expanded = await expand_next(container)
-            if await send_next(container, bot) or expanded:
+            emailed = await email_next(container)
+            if await send_next(container, bot) or expanded or emailed:
                 continue
             await _recover(container)
         except Exception as e:

@@ -7,6 +7,7 @@ A secret author is never named in anything a recipient gets.
 
 import asyncio
 import html
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -27,10 +28,22 @@ from aiogram.exceptions import (
     TelegramForbiddenError,
     TelegramRetryAfter,
 )
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import (
+    BufferedInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    WebAppInfo,
+)
 from pymongo import ReturnDocument
 
 PROMPT_SLOT = "rl:moderation:prompt"
+# Students write to the first four; "all" is the administration's own card
+AUDIENCES = ("user", "tribe", "wave", "tree", "all")
+IMAGES = "message_images"
+# Telegram's 1024 for a photo caption (UTF-16 units), less room for the decision
+MAX_CAPTION = 984
+# A message holds 4096; the rest is for the decision appended under the buttons
+MAX_PROMPT = 3900
 STALE = timedelta(minutes=5)
 RETRY = timedelta(seconds=5)
 # Button name, stored decision, button style
@@ -98,9 +111,18 @@ async def _tribe_filter(container: Container, tribe: str) -> Row:
 
 
 async def audience_filter(container: Container, message: Row) -> Row:
-    """Select the reachable verified students of an audience, never the author."""
+    """Select the reachable verified accounts of an audience.
+
+    Never the author, except for "all": that is everyone, or only the author
+    for a test.
+    """
     kind = message["audience"]["type"]
-    value = message["audience"]["value"]
+    value = message["audience"].get("value")
+    if kind == "all":
+        query: Row = {"is_verified": True, "telegram_id": {"$type": "number"}}
+        if value == "test":
+            query["_id"] = message.get("author_id")
+        return query
     if kind == "tribe":
         condition = await _tribe_filter(container, value)
     else:
@@ -147,14 +169,9 @@ async def _prompt_text(container: Container, message: Row, i18n: I18nContext) ->
     return "\n".join(lines)
 
 
-async def prompt_next(container: Container, bot: Bot) -> bool:
-    """Show the moderator one new message; False when none can be shown."""
-    moderator = container.moderation_admin_id
-    if not moderator or await container.redis.exists(PROMPT_SLOT):
-        return False
-    messages = container.mongo.db["moderated_messages"]
-    now = datetime.now(UTC)
-    message = await messages.find_one_and_update(
+async def _claim_prompt(container: Container, now: datetime) -> Row | None:
+    """Take the oldest message the moderator has not seen in its current form."""
+    return await container.mongo.db["moderated_messages"].find_one_and_update(
         {
             "status": "pending",
             # Never shown, or edited on the web since it was
@@ -175,6 +192,90 @@ async def prompt_next(container: Container, bot: Bot) -> bool:
         sort=[("created_at", 1)],
         return_document=ReturnDocument.AFTER,
     )
+
+
+async def _send_prompt(
+    container: Container,
+    bot: Bot,
+    message: Row,
+    i18n: I18nContext,
+    markup: InlineKeyboardMarkup,
+    photo: str | BufferedInputFile | None,
+    upload: str | None,
+) -> None:
+    moderator = container.moderation_admin_id
+    assert moderator
+    if message["audience"]["type"] == "all":
+        parts = await _card_prompt(container, message, i18n)
+    else:
+        parts = [await _prompt_text(container, message, i18n)]
+    *before, text = parts
+    # The prompt says more than the letter, so it may not fit a caption:
+    # then the photo goes first and the text with the buttons follows
+    if photo is not None and (before or _units(text) > MAX_CAPTION):
+        sent = await bot.send_photo(moderator, photo=photo)
+        await broadcasts.remember_photo(
+            container, message, sent, upload, "moderated_messages"
+        )
+        photo = upload = None
+    for part in before:
+        await bot.send_message(moderator, text=part, parse_mode="HTML")
+    sent = await broadcasts.post_message(
+        bot,
+        moderator,
+        text,
+        photo,
+        parse_mode="HTML",
+        reply_markup=markup,
+    )
+    await broadcasts.remember_photo(
+        container, message, sent, upload, "moderated_messages"
+    )
+
+
+def _units(text: str) -> int:
+    """Length as Telegram counts it: UTF-16 units of the text without markup."""
+    return len(html.unescape(re.sub(r"<[^>]+>", "", text)).encode("utf-16-le")) // 2
+
+
+async def _card_prompt(
+    container: Container, message: Row, i18n: I18nContext
+) -> list[str]:
+    """Show a card to everyone in every language, in as many messages as needed."""
+    count = await container.mongo.db["user"].count_documents(
+        await audience_filter(container, message)
+    )
+    sender = html.escape(" ".join(message["from_name"].split()))
+    parts = [
+        i18n.get("moderation-card", sender=sender)
+        + "\n"
+        + i18n.get("moderation-recipients", count=count)
+    ]
+    for language, text in message["texts"].items():
+        block = f"<b>{language}</b>\n<blockquote>{html.escape(text)}</blockquote>"
+        if _units(f"{parts[-1]}\n{block}") > MAX_PROMPT:
+            parts.append(block)
+        else:
+            parts[-1] += f"\n{block}"
+    return parts
+
+
+async def prompt_next(container: Container, bot: Bot) -> bool:
+    """Show the moderator one new message; False when none can be shown."""
+    moderator = container.moderation_admin_id
+    if not moderator or await container.redis.exists(PROMPT_SLOT):
+        return False
+    messages = container.mongo.db["moderated_messages"]
+    now = datetime.now(UTC)
+    # An audience this build does not know must not stop the queue
+    if (
+        await messages.update_many(
+            {"status": "pending", "audience.type": {"$nin": list(AUDIENCES)}},
+            {"$set": {"status": "failed", "reason": "unknown_audience"}},
+        )
+    ).modified_count:
+        return True
+    message = await _claim_prompt(container, now)
     if message is None:
         return False
     admin = await container.mongo.db["user"].find_one({"telegram_id": moderator})
@@ -190,13 +291,21 @@ async def prompt_next(container: Container, bot: Bot) -> bool:
         )
         for name, decision, style in DECISIONS
     ]
+    photo = upload = None
+    if message.get("image"):
+        photo, upload = await broadcasts.photo_of(container, message, IMAGES)
+        if photo is None:
+            await messages.update_one(
+                {"_id": message["_id"], "status": "pending"},
+                {
+                    "$set": {"status": "failed", "reason": "image_missing"},
+                    "$unset": {"prompt_claimed_at": ""},
+                },
+            )
+            return True
     try:
-        await bot.send_message(
-            moderator,
-            text=await _prompt_text(container, message, i18n),
-            parse_mode="HTML",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[buttons]),
-        )
+        markup = InlineKeyboardMarkup(inline_keyboard=[buttons])
+        await _send_prompt(container, bot, message, i18n, markup, photo, upload)
     except TelegramAPIError as e:
         sentry_sdk.capture_exception(e)
         delay = e.retry_after if isinstance(e, TelegramRetryAfter) else 60
@@ -279,7 +388,9 @@ async def expand_next(container: Container) -> bool:
     if message is None:
         return False
     update: Row
-    if not _allowed(await _app(container, message)):
+    if message["audience"].get("type") not in AUDIENCES:
+        update = {"status": "failed", "reason": "unknown_audience"}
+    elif not _allowed(await _app(container, message)):
         update = {"status": "failed", "reason": "app_unavailable"}
     elif message["audience"]["type"] == "tree":
         update = {"status": "sent", "recipients": 0, "delivered": 0}
@@ -336,8 +447,9 @@ async def finish_messages(container: Container) -> None:
         ):
             continue
         update: Row = {"status": "sent"}
-        if await deliveries.find_one({**key, "error_code": "app_unavailable"}):
-            update = {"status": "failed", "reason": "app_unavailable"}
+        for code in ("app_unavailable", "image_missing"):
+            if await deliveries.find_one({**key, "error_code": code}):
+                update = {"status": "failed", "reason": code}
         # With one recipient the number would tell the author about their block
         if message["audience"]["type"] != "user":
             update["delivered"] = await deliveries.count_documents(
@@ -360,22 +472,36 @@ async def _refusal(
         return "blocked", "bot_blocked"
     if not accepts_app_messages(user):
         return "skipped", "opted_out"
-    service = container.notification_service
-    author_id = str(message["author_id"])
     muted = user.get("notification_receive_paused_until")
-    if (
-        (muted and muted > datetime.now(UTC))
-        or await service.is_paused(author_id)
-        or await service.is_blocked(str(user["_id"]), author_id, message["app_id"])
-    ):
+    if (muted and muted > datetime.now(UTC)) or await _blocks(container, message, user):
         return "blocked", "blocked"
     return None
+
+
+async def _blocks(container: Container, message: Row, user: Row) -> bool:
+    """Whether the sender is paused or the student blocked the sender or app."""
+    service = container.notification_service
+    if message["audience"]["type"] == "all":
+        # Official mail has no sender to pause or block, only the app. Nobody
+        # can block themselves, so the student's own id matches no sender
+        author_id = str(user["_id"])
+    else:
+        author_id = str(message["author_id"])
+        if await service.is_paused(author_id):
+            return True
+    return await service.is_blocked(str(user["_id"]), author_id, message["app_id"])
 
 
 def _letter(message: Row, app: Row, i18n: I18nContext) -> Row:
     """Build the text and button a recipient gets."""
     name = " ".join(str(app.get("name") or "21ID").split())
-    if message["signed"]:
+    text = message["text"]
+    if message["audience"]["type"] == "all":
+        # The typed sender never appears without the platform's own line
+        sender = " ".join(str(message.get("from_name") or name).split())
+        header = i18n.get("moderated-header-official", sender=sender)
+        text = broadcasts.localized(message.get("texts") or {}, i18n.locale) or text
+    elif message["signed"]:
         header = i18n.get(
             "moderated-header-signed", sender=message["author_nickname"], app=name
         )
@@ -388,7 +514,7 @@ def _letter(message: Row, app: Row, i18n: I18nContext) -> Row:
             web_app=WebAppInfo(url=f"{WEB_URL}/mini/{slug}"),
         )
         markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
-    return {"text": f"{header}\n\n{message['text']}", "reply_markup": markup}
+    return {"text": f"{header}\n\n{text}", "reply_markup": markup}
 
 
 async def send_next(container: Container, bot: Bot) -> bool:  # noqa: C901
@@ -435,10 +561,17 @@ async def send_next(container: Container, bot: Bot) -> bool:  # noqa: C901
         await _finish(container, row, *refusal)
         return True
     assert user
+    photo = upload = None
+    if message.get("image"):
+        photo, upload = await broadcasts.photo_of(container, message, IMAGES)
+        if photo is None:
+            await _finish(container, row, "failed", "image_missing")
+            return True
     try:
-        await bot.send_message(
+        sent = await broadcasts.post_message(
+            bot,
             user["telegram_id"],
-            parse_mode=None,
+            photo=photo,
             protect_content=True,
             **_letter(message, app, _context(container, user)),
         )
@@ -458,6 +591,9 @@ async def send_next(container: Container, bot: Bot) -> bool:  # noqa: C901
         await _finish(container, row, "failed", "unconfirmed")
     else:
         await _finish(container, row, "sent")
+        await broadcasts.remember_photo(
+            container, message, sent, upload, "moderated_messages"
+        )
     return True
 
 

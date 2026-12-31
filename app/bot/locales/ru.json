@@ -190,6 +190,9 @@
   "admin-mass-forward-started": "⏳ Пересылаю {count} пользователям…",
   "admin-mass-forward-done": "✅ Массовая пересылка завершена.\n\nДоставлено: {sent}\nНедоступны: {unreachable}\nОшибки: {failed}\nПаузы из-за лимитов: {retries}",
   "find-result": "🔎 Это студент, которого вы искали\n\n👤 {nickname}\n🏫 {campus} · волна {wave} · {track}",
+  "find-staff": "🔎 Это аккаунт, который вы искали\n\n👤 {nickname}\n🪪 21ID · {role}",
+  "staff-adm": "Администрация",
+  "staff-sup": "Поддержка",
   "find-tribe": "🛡 Трайб: {tribe}",
   "track-core": "основное обучение",
   "track-intensive": "интенсив",
@@ -423,6 +426,7 @@
   "moderation-signed": "✍️ С подписью",
   "moderation-anonymous": "🕵️ Анонимное",
   "moderation-secret": "🕵️ Тайное, пока не угадают",
+  "moderation-card": "📣 Открытка всем\nОт: {sender}",
   "moderation-tree": "🎄 Будет на ёлке у всех пользователей приложения",
   "moderation-audience-user": "Студенту: {value}",
   "moderation-audience-tribe": "Трайбу: {value}",
@@ -439,5 +443,7 @@
   "moderation-author-rejected": "❌ Ваше сообщение в {app} отклонено.",
   "moderated-header-signed": "💌 {sender} пишет вам в {app}:",
   "moderated-header-secret": "💌 Кто-то пишет вам в {app}:",
+  "moderated-header-official": "{sender} · отправлено администрацией 21ID",
+  "essential-email-footer": "Вы получили это письмо, потому что 21ID не смог написать вам в Telegram. Сообщение есть и на портале 21ID.",
   "btn-moderated-open": "Открыть приложение"
 }

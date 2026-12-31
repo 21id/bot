@@ -190,6 +190,9 @@
   "admin-mass-forward-started": "⏳ Forwarding to {count} users…",
   "admin-mass-forward-done": "✅ Mass forward finished.\n\nDelivered: {sent}\nUnreachable: {unreachable}\nFailed: {failed}\nRate-limit pauses: {retries}",
   "find-result": "🔎 This is the student you searched for\n\n👤 {nickname}\n🏫 {campus} · wave {wave} · {track}",
+  "find-staff": "🔎 This is the account you searched for\n\n👤 {nickname}\n🪪 21ID · {role}",
+  "staff-adm": "Administration",
+  "staff-sup": "Support",
   "find-tribe": "🛡 Tribe: {tribe}",
   "track-core": "core",
   "track-intensive": "intensive",
@@ -423,6 +426,7 @@
   "moderation-signed": "✍️ Signed",
   "moderation-anonymous": "🕵️ Anonymous",
   "moderation-secret": "🕵️ Secret until guessed",
+  "moderation-card": "📣 Card to everyone\nFrom: {sender}",
   "moderation-tree": "🎄 Shown on the tree to every app user",
   "moderation-audience-user": "To student: {value}",
   "moderation-audience-tribe": "To tribe: {value}",
@@ -439,5 +443,7 @@
   "moderation-author-rejected": "❌ Your message in {app} was rejected.",
   "moderated-header-signed": "💌 {sender} wrote to you in {app}:",
   "moderated-header-secret": "💌 Someone wrote to you in {app}:",
+  "moderated-header-official": "{sender} · sent by the 21ID administration",
+  "essential-email-footer": "You get this by email because 21ID could not reach you in Telegram. It is also in the 21ID portal.",
   "btn-moderated-open": "Open the app"
 }
