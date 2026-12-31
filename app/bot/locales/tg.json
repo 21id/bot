@@ -421,6 +421,7 @@
   "web-signin-handling": "Ин аллакай иҷро шуда истодааст.",
   "moderation-prompt": "📝 Паём барои тасдиқ\nАз: {author}\nБарнома: {app}",
   "moderation-signed": "✍️ Бо имзо",
+  "moderation-anonymous": "🕵️ Беном",
   "moderation-secret": "🕵️ То ёфтан махфӣ",
   "moderation-tree": "🎄 Дар арча ба ҳамаи корбарони барнома намоён мешавад",
   "moderation-audience-user": "Ба донишҷӯ: {value}",

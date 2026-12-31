@@ -421,6 +421,7 @@
   "web-signin-handling": "Bu allaqaçon bajarilmoqda.",
   "moderation-prompt": "📝 Tasdiqlaş uçun xabar\nKimdan: {author}\nIlova: {app}",
   "moderation-signed": "✍️ Imzoli",
+  "moderation-anonymous": "🕵️ Anonim",
   "moderation-secret": "🕵️ Topilmaguncha sir",
   "moderation-tree": "🎄 Arçada ilovaniñ barça foydalanuvçilariga körinadi",
   "moderation-audience-user": "Talabaga: {value}",

@@ -181,7 +181,10 @@ async def test_tree_message_is_sent_to_nobody(bot: Telegram) -> None:
     people = await _people(bot)
     await _message(bot, people["author"].id, audience={"type": "tree", "value": None})
     await moderation.prompt_next(bot.container, bot.bot)
-    assert bot.text("moderation-tree") in _calls(bot)[0].text
+    prompt = _calls(bot)[0].text
+    assert bot.text("moderation-tree") in prompt
+    assert bot.text("moderation-anonymous") in prompt
+    assert bot.text("moderation-secret") not in prompt
     await bot.press(MODERATOR, _approve())
     bot.session.calls.clear()
 

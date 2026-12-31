@@ -421,6 +421,7 @@
   "web-signin-handling": "This is already being handled.",
   "moderation-prompt": "📝 Message to approve\nFrom: {author}\nApp: {app}",
   "moderation-signed": "✍️ Signed",
+  "moderation-anonymous": "🕵️ Anonymous",
   "moderation-secret": "🕵️ Secret until guessed",
   "moderation-tree": "🎄 Shown on the tree to every app user",
   "moderation-audience-user": "To student: {value}",

@@ -126,7 +126,12 @@ async def _prompt_text(container: Container, message: Row, i18n: I18nContext) ->
             author=html.escape(message["author_nickname"]),
             app=html.escape(str(app.get("name") or message["app_id"])),
         ),
-        i18n.get("moderation-signed" if message["signed"] else "moderation-secret"),
+        i18n.get(
+            "moderation-signed"
+            if message["signed"]
+            # Nothing on the tree can be guessed
+            else "moderation-anonymous" if kind == "tree" else "moderation-secret"
+        ),
     ]
     if kind == "tree":
         lines.append(i18n.get("moderation-tree"))

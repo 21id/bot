@@ -421,6 +421,7 @@
   "web-signin-handling": "Bu allaqachon bajarilmoqda.",
   "moderation-prompt": "📝 Tasdiqlash uchun xabar\nKimdan: {author}\nIlova: {app}",
   "moderation-signed": "✍️ Imzoli",
+  "moderation-anonymous": "🕵️ Anonim",
   "moderation-secret": "🕵️ Topilmaguncha sir",
   "moderation-tree": "🎄 Archada ilovaning barcha foydalanuvchilariga ko‘rinadi",
   "moderation-audience-user": "Talabaga: {value}",

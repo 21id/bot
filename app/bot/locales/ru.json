@@ -421,6 +421,7 @@
   "web-signin-handling": "Это уже выполняется.",
   "moderation-prompt": "📝 Сообщение на проверку\nОт: {author}\nПриложение: {app}",
   "moderation-signed": "✍️ С подписью",
+  "moderation-anonymous": "🕵️ Анонимное",
   "moderation-secret": "🕵️ Тайное, пока не угадают",
   "moderation-tree": "🎄 Будет на ёлке у всех пользователей приложения",
   "moderation-audience-user": "Студенту: {value}",
