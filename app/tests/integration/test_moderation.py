@@ -317,3 +317,15 @@ async def test_malformed_moderator_disables_only_moderation(
     await asyncio.wait_for(moderation.run(bot.container, bot.bot), 1)
 
     assert not _calls(bot)
+
+
+async def test_removed_message_is_not_announced(bot: Telegram) -> None:
+    people = await _people(bot)
+    await _message(
+        bot, people["author"].id, status="removed", decided_at=datetime.now(UTC)
+    )
+
+    assert not await moderation.notify_next(bot.container, bot.bot)
+    await _drain(bot)
+
+    assert not _calls(bot)

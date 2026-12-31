@@ -203,7 +203,12 @@ async def notify_next(container: Container, bot: Bot) -> bool:  # noqa: C901
     """Tell one author what was decided, at most once."""
     messages = container.mongo.db["moderated_messages"]
     message = await messages.find_one_and_update(
-        {"decided_at": {"$ne": None}, "author_notified_at": None},
+        {
+            "decided_at": {"$ne": None},
+            "author_notified_at": None,
+            # Taken down on the web: there is nothing left to announce
+            "status": {"$ne": "removed"},
+        },
         {"$set": {"author_notified_at": datetime.now(UTC)}},
         sort=[("decided_at", 1)],
     )
