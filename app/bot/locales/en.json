@@ -432,6 +432,7 @@
   "btn-moderation-reject": "❌ Reject",
   "moderation-approved": "✅ Approved",
   "moderation-rejected": "❌ Rejected",
+  "moderation-changed": "✏️ The text changed, see the new message.",
   "moderation-already-decided": "ℹ️ This message was already decided.",
   "moderation-author-approved": "✅ Your message in {app} was approved and will be delivered.",
   "moderation-author-tree": "✅ Your message in {app} was approved. It is on the tree now.",

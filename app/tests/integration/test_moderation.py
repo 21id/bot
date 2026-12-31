@@ -1,7 +1,10 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from app.bot.routers.user.moderation.callback import ModerationDecision
+from app.bot.routers.user.moderation.callback import (
+    ModerationDecision,
+    RevisionDecision,
+)
 from app.__main__ import moderation_admin_id
 from app.bot.workers import moderation
 from app.domain.campus.campus import Campus
@@ -329,3 +332,71 @@ async def test_removed_message_is_not_announced(bot: Telegram) -> None:
     await _drain(bot)
 
     assert not _calls(bot)
+
+
+def _buttons(call) -> list[str]:
+    return [b.callback_data for b in call.reply_markup.inline_keyboard[0]]
+
+
+async def test_edited_text_needs_a_new_look(bot: Telegram) -> None:
+    people = await _people(bot)
+    await _message(bot, people["author"].id)
+    await moderation.prompt_next(bot.container, bot.bot)
+    old_approve, old_reject = _buttons(_calls(bot)[0])
+    messages = bot.container.mongo.db["moderated_messages"]
+    await messages.update_one({}, {"$set": {"text": "Edited", "revision": 1}})
+
+    for data in (old_approve, old_reject, _approve().pack()):
+        calls = await bot.press(MODERATOR, data)
+        assert [c.text for c in named(calls, "AnswerCallbackQuery")] == [
+            bot.text("moderation-changed")
+        ]
+    assert (await _stored(bot))["status"] == "pending"
+
+    bot.session.calls.clear()
+    assert await moderation.prompt_next(bot.container, bot.bot)
+    assert not await moderation.prompt_next(bot.container, bot.bot)
+    [prompt] = _calls(bot)
+    assert "Edited" in prompt.text
+    await bot.press(MODERATOR, _buttons(prompt)[0])
+    stored = await _stored(bot)
+    assert (stored["status"], stored["prompted_revision"]) == ("approved", 1)
+
+
+async def test_prompts_from_before_revisions_still_work(bot: Telegram) -> None:
+    people = await _people(bot)
+    await _message(bot, people["author"].id, prompted_at=datetime.now(UTC))
+
+    # Already shown and never edited: not shown again
+    assert not await moderation.prompt_next(bot.container, bot.bot)
+    await bot.press(MODERATOR, _approve())
+
+    assert (await _stored(bot))["status"] == "approved"
+
+
+async def test_item_edited_before_revisions_were_stored_is_shown_again(
+    bot: Telegram,
+) -> None:
+    people = await _people(bot)
+    await _message(bot, people["author"].id, prompted_at=datetime.now(UTC), revision=2)
+
+    assert await moderation.prompt_next(bot.container, bot.bot)
+
+    approve = _buttons(_calls(bot)[0])[0]
+    assert (
+        approve
+        == RevisionDecision(message_id="m", decision="approved", revision=2).pack()
+    )
+
+
+async def test_removed_pending_item_cannot_be_decided(bot: Telegram) -> None:
+    people = await _people(bot)
+    await _message(bot, people["author"].id, status="removed", revision=1, text="")
+
+    calls = await bot.press(MODERATOR, _approve())
+
+    assert [c.text for c in named(calls, "AnswerCallbackQuery")] == [
+        bot.text("moderation-already-decided")
+    ]
+    assert not await moderation.prompt_next(bot.container, bot.bot)
+    assert not await moderation.notify_next(bot.container, bot.bot)

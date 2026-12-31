@@ -432,6 +432,7 @@
   "btn-moderation-reject": "❌ Rad etiş",
   "moderation-approved": "✅ Tasdiqlandi",
   "moderation-rejected": "❌ Rad etildi",
+  "moderation-changed": "✏️ Matn özgardi, yangi xabarni köriñ.",
   "moderation-already-decided": "ℹ️ Bu xabar böyiça qaror qabul qilingan.",
   "moderation-author-approved": "✅ {app} ilovasidagi xabariñiz tasdiqlandi va yetkaziladi.",
   "moderation-author-tree": "✅ {app} ilovasidagi xabariñiz tasdiqlandi. U endi arçada.",

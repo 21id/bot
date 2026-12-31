@@ -6,19 +6,26 @@ import sentry_sdk
 
 from app.bootstrap import Container
 from app.bot.i18n.core import I18nContext
-from app.bot.routers.user.moderation.callback import ModerationDecision
+from app.bot.routers.user.moderation.callback import (
+    ModerationDecision,
+    RevisionDecision,
+)
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import or_f
 from aiogram.types import CallbackQuery, Message
 
 router = Router(name="moderation")
 
 
-@router.callback_query(F.message.chat.type == "private", ModerationDecision.filter())
+@router.callback_query(
+    F.message.chat.type == "private",
+    or_f(RevisionDecision.filter(), ModerationDecision.filter()),
+)
 async def decide(
     callback: CallbackQuery,
-    callback_data: ModerationDecision,
+    callback_data: RevisionDecision | ModerationDecision,
     container: Container,
     i18n: I18nContext,
 ) -> None:
@@ -26,8 +33,12 @@ async def decide(
     if callback.from_user.id != container.moderation_admin_id:
         await callback.answer()
         return
-    result = await container.mongo.db["moderated_messages"].update_one(
-        {"_id": callback_data.message_id, "status": "pending"},
+    messages = container.mongo.db["moderated_messages"]
+    pending = {"_id": callback_data.message_id, "status": "pending"}
+    shown = getattr(callback_data, "revision", 0)
+    result = await messages.update_one(
+        # A message nobody has edited may carry no revision at all
+        {**pending, "revision": shown or {"$in": [0, None]}},
         {
             "$set": {
                 "status": callback_data.decision,
@@ -37,7 +48,8 @@ async def decide(
         },
     )
     if not result.modified_count:
-        await callback.answer(i18n.get("moderation-already-decided"), show_alert=True)
+        key = "changed" if await messages.find_one(pending) else "already-decided"
+        await callback.answer(i18n.get(f"moderation-{key}"), show_alert=True)
         return
     outcome = i18n.get(f"moderation-{callback_data.decision}")
     await callback.answer(outcome)
