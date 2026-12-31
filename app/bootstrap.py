@@ -48,6 +48,7 @@ class Container:
     mongo: MongoClient
     admin_id: int
     i18n_core: Any = field(default=None)
+    moderation_admin_id: int | None = None
 
     @cached_property
     def communities(self) -> CommunityRepository:
@@ -89,6 +90,7 @@ async def bootstrap(
     redis_password: str,
     auth_channel_secret: str,
     admin_id: int,
+    moderation_admin_id: int | None = None,
 ) -> Container:
     """Initialize infra (database) -> repos (db mappers) -> services (providers)."""
     # - - - Infrastructure - - -
@@ -157,4 +159,5 @@ async def bootstrap(
         web_accounts=WebAccounts(mongo, user_service, s21api_client),
         mongo=mongo,
         admin_id=admin_id,
+        moderation_admin_id=moderation_admin_id,
     )

@@ -359,3 +359,33 @@ class S21APIClient:
             return None
 
         self.handle_error(response)
+
+    async def get_tribe_logins(self, campus_id: str, tribe: str) -> list[str]:
+        """Return the logins of every member of a campus tribe."""
+        campus_id = quote(campus_id, safe="")
+        listing = await self._get_json(
+            f"/v1/campuses/{campus_id}/coalitions?limit=100&offset=0"
+        )
+        logins: list[str] = []
+        for coalition in listing.get("coalitions", []):
+            if str(coalition.get("name", "")).strip() != tribe:
+                continue
+            path = f"/v1/coalitions/{int(coalition['coalitionId'])}/participants"
+            offset = 0
+            while True:
+                # The platform allows few requests a second
+                await asyncio.sleep(0.4)
+                data = await self._get_json(f"{path}?limit=100&offset={offset}")
+                page = data.get("participants", [])
+                logins += [str(login).split("@")[0].lower() for login in page]
+                if len(page) < 100:
+                    break
+                offset += 100
+        return logins
+
+    async def _get_json(self, url: str) -> dict[str, Any]:
+        response = await self.get(url)
+        if response.status != 200:
+            self.handle_error(response)
+        data: dict[str, Any] = await response.json()
+        return data

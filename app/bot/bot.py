@@ -8,6 +8,8 @@ from app.bot.middlewares.error_handler import ErrorMiddleware
 from app.bot.routers import register_handlers
 from app.bot.commands import set_commands
 from app.bot.workers import account_deletion as account_deletion_worker
+from app.bot.workers import invitations as invitations_worker
+from app.bot.workers import moderation as moderation_worker
 from app.bot.routers.chat.community import worker as community_worker
 from app.bot.routers.user.web_account import worker as web_account_worker
 from app.bot.i18n.core import I18nCore
@@ -58,6 +60,9 @@ async def main(
     community_task = asyncio.create_task(community_worker.run(container, bot))
     deletion_task = asyncio.create_task(account_deletion_worker.run(container, bot))
 
+    invitation_task = asyncio.create_task(invitations_worker.run(container))
+    moderation_task = asyncio.create_task(moderation_worker.run(container, bot))
+
     runner: web.AppRunner | None = None
     try:
         app = web.Application()
@@ -92,11 +97,15 @@ async def main(
         web_account_task.cancel()
         community_task.cancel()
         deletion_task.cancel()
+        invitation_task.cancel()
+        moderation_task.cancel()
         await asyncio.gather(
             consumer_task,
             web_account_task,
             community_task,
             deletion_task,
+            invitation_task,
+            moderation_task,
             return_exceptions=True,
         )
         await bot.session.close()
