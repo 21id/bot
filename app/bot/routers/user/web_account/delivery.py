@@ -41,6 +41,7 @@ KINDS = (
     "delegated_message",
     "signin_notice",
     "admin_change",
+    "app_quota",
 )
 # Sent by apps, so the student can turn them off
 APP_KINDS = ("app_notice", "delegated_message")
@@ -304,6 +305,15 @@ def _admin_change(
     return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
+def _app_quota(row: dict[str, Any], i18n: I18nContext) -> tuple[str, None] | None:
+    """An app's database is nearly full: its owner hears before saving stops."""
+    name = _one_line(row.get("app_name"))
+    percent, limit = row.get("percent"), row.get("limit_mb")
+    if not name or not isinstance(percent, int) or not isinstance(limit, int):
+        return None
+    return i18n.get("app-quota-warning", app=name, percent=percent, limit=limit), None
+
+
 async def _recipient(
     container: Container, row: dict[str, Any]
 ) -> tuple[dict[str, Any], int, str] | None:
@@ -338,6 +348,8 @@ async def _prepare_delivery(
     content: tuple[str, InlineKeyboardMarkup | None] | Literal["blocked"] | None
     if row["kind"] == "admin_change":
         content = _admin_change(row, i18n)
+    elif row["kind"] == "app_quota":
+        content = _app_quota(row, i18n)
     elif row["kind"] in ("card_series", "issuance_notice"):
         content = await _card_series(container.mongo.db, row, i18n)
     elif row["kind"] == "card_order":
