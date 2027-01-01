@@ -62,3 +62,5 @@ class AuthRequest(BaseModel):
     scopes: list[ScopeInfo] = Field(default_factory=list)
     # "chat": allow or decline here; "page": only on the web page
     consent_mode: Literal["none", "chat", "page"] = "none"
+    # Set when the student approves an action of their own in the portal or CLI.
+    action: str = Field(default="", pattern=r"^[a-z_]*$")

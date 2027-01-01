@@ -1,6 +1,7 @@
 import asyncio
 import json
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import sentry_sdk
@@ -30,6 +31,8 @@ from pydantic import ValidationError
 from redis.exceptions import ResponseError
 
 READ_BLOCK_MS = 2000
+# No daylight saving there, so no zone database is needed
+UZBEKISTAN = timezone(timedelta(hours=5))
 
 
 class AuthRequestConsumer:
@@ -223,6 +226,7 @@ class AuthRequestConsumer:
                     "subject": request.user_id,
                     "numbers": request.numbers,
                     "client": request.client_name,
+                    "action": self._action_key(request) if request.action else "",
                     "v": request.v,
                     "mode": request.consent_mode,
                     "scopes": [
@@ -241,6 +245,15 @@ class AuthRequestConsumer:
 
     def _push_text(self, request: AuthRequest, i18n: I18nContext) -> str:
         """Describe who asks, from where and for what."""
+        if request.action:
+            return i18n.get(
+                "auth-confirm-text",
+                action=i18n.get(self._action_key(request)),
+                device=request.device or request.device_hint or "—",
+                place=", ".join(filter(None, (request.city, request.country))) or "—",
+                ip=request.ip or "—",
+                time=self._asked_at(request),
+            )
         domain = f" ({request.client_domain})" if request.client_domain else ""
         if request.v == 1:
             return i18n.get(
@@ -267,6 +280,16 @@ class AuthRequestConsumer:
             extra=extra,
         )
 
+    @staticmethod
+    def _action_key(request: AuthRequest) -> str:
+        """Name the text that says what is being approved."""
+        return f"auth-action-{request.action.replace('_', '-')}"
+
+    @staticmethod
+    def _asked_at(request: AuthRequest) -> str:
+        """When it was asked, for a message the student may open later."""
+        return f"{datetime.now(UZBEKISTAN):%H:%M} (UTC+5)"
+
     async def _expire(
         self,
         request: AuthRequest,
@@ -286,7 +309,14 @@ class AuthRequestConsumer:
             await self.bot.edit_message_text(
                 chat_id=telegram_id,
                 message_id=message_id,
-                text=i18n.get("auth-push-expired", client_name=request.client_name),
+                text=(
+                    i18n.get(
+                        "auth-confirm-expired",
+                        action=i18n.get(self._action_key(request)),
+                    )
+                    if request.action
+                    else i18n.get("auth-push-expired", client_name=request.client_name)
+                ),
                 reply_markup=None,
             )
         except TelegramAPIError as e:
@@ -299,10 +329,20 @@ class AuthRequestConsumer:
         try:
             await self.bot.send_message(
                 telegram_id,
-                text=i18n.get(
-                    "auth-otp-text",
-                    client_name=request.client_name,
-                    code=request.code,
+                text=(
+                    i18n.get(
+                        "auth-confirm-code",
+                        action=i18n.get(self._action_key(request)),
+                        device=request.device_hint or "—",
+                        time=self._asked_at(request),
+                        code=request.code,
+                    )
+                    if request.action
+                    else i18n.get(
+                        "auth-otp-text",
+                        client_name=request.client_name,
+                        code=request.code,
+                    )
                 ),
             )
         except TelegramAPIError as e:

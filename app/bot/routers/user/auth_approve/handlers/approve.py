@@ -108,7 +108,13 @@ async def approve(  # noqa: C901
         await container.communities.log_student_event(
             subject, "auth_push", "rejected" if choice == "x" else "answered"
         )
-    await _finish(callback, i18n.get(key, client_name=state["client"]))
+    if state.get("action"):
+        # An action of their own in the portal or CLI, not a sign-in to an app
+        key = "auth-confirm-rejected" if choice == "x" else "auth-confirm-answered"
+        text = i18n.get(key, action=i18n.get(state["action"]))
+    else:
+        text = i18n.get(key, client_name=state["client"])
+    await _finish(callback, text)
 
 
 async def _ask_consent(
