@@ -1,3 +1,5 @@
+from app.bootstrap import Container
+from app.bot.utilities.email_otp import cancel_registration_email_otp
 from app.bot.filters.user_exists import UserExists
 from app.bot.routers.user.registration.router import router
 from app.bot.routers.user.registration.keyboards import (
@@ -8,6 +10,7 @@ from app.bot.routers.user.registration.states import RegistrationStates
 from app.bot.filters.user_verified import UserVerified
 from app.bot.i18n.core import I18nContext
 
+from aiogram import Bot
 from aiogram.types import CallbackQuery
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -25,10 +28,13 @@ async def start(
     callback: CallbackQuery,
     state: FSMContext,
     i18n: I18nContext,
+    container: Container,
+    bot: Bot,
     callback_data: StartRegistration | None = None,
 ) -> None:
     """Registration start."""
     if (await state.get_state()) == RegistrationStates.verification:
+        await cancel_registration_email_otp(container, state, callback.from_user.id)
         await state.update_data(
             student=None, otp_code=None, attempts_count=None, max_attempts=None
         )
@@ -37,7 +43,7 @@ async def start(
 
     if isinstance(callback_data, StartRegistration) and callback_data.approve_join:
         chat_id = callback_data.join_chat_id
-        chat_title = callback_data.join_chat_title
+        chat_title = await callback_data.chat_title(bot)
         await state.update_data(
             is_joining_chat=True, chat_id=chat_id, chat_title=chat_title
         )

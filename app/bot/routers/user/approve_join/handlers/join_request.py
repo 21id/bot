@@ -1,6 +1,13 @@
 import sentry_sdk
 
 from app.bootstrap import Container
+from app.bot.routers.chat.community import captcha
+from app.bot.routers.chat.community.join_links import (
+    allows_link,
+    claim_use,
+    remember_request,
+)
+from app.bot.routers.chat.join.welcome import welcome_dm
 from app.bot.routers.user.approve_join.router import router
 from app.bot.routers.user.approve_join.keyboard import join_request as join_request_kb
 from app.bot.i18n.core import I18nContext
@@ -26,7 +33,7 @@ async def join_request(  # noqa: C901
     chat = await container.chat_service.get_by_telegram_id(chat_id)
 
     # Chat isn't registered in 21ID - decline request and notify user
-    if chat is None:
+    if chat is None or not chat.is_configured:
         try:
             await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             await bot.send_message(
@@ -37,14 +44,43 @@ async def join_request(  # noqa: C901
         return
 
     user = await container.user_service.get_by_telegram_id(user_id)
+    if user and user.is_verified:
+        # Rules below must see current platform data
+        user = await container.student_sync.refresh(user)
+    invite_link = (
+        chat_join_request.invite_link.invite_link
+        if chat_join_request.invite_link
+        else None
+    )
+    await remember_request(container, chat_id, user_id, invite_link)
+    links = container.mongo.db["web_community_join_links"]
+    managed = await container.mongo.db["chat"].find_one(
+        {
+            "chat_id": chat_id,
+            "managed_join_links": True,
+        }
+    ) or await links.find_one({"community_id": chat.community_id})
+    if managed and not await allows_link(container, chat, user, invite_link):
+        try:
+            await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
+        except TelegramAPIError as e:
+            sentry_sdk.capture_exception(e)
+        return
 
     if user and user.is_verified:
-        # If user can't be accepted due to chat settings - deny his request
-        acceptance_requirements = (
-            user.parallel != "Core program" and chat.intensive_allowed
-        ) or (user.parallel == "Core program" and chat.core_allowed)
-
-        if not acceptance_requirements:
+        # A limited link is counted when the student is actually admitted
+        admitted = await allows_link(container, chat, user, invite_link)
+        if admitted and chat.moderation.captcha:
+            if await captcha.challenge_request(
+                container,
+                bot,
+                chat,
+                user_id,
+                chat_join_request.user_chat_id,
+                i18n,
+            ):
+                return
+        if not admitted or not await claim_use(container, chat, invite_link, user):
             try:
                 await bot(DeclineChatJoinRequest(chat_id=chat_id, user_id=user_id))
             except TelegramAPIError as e:
@@ -61,28 +97,17 @@ async def join_request(  # noqa: C901
             await bot.send_message(user_id, text=text)
             return
 
-        # Trying to accept
         try:
             await bot(ApproveChatJoinRequest(chat_id=chat_id, user_id=user_id))
         except TelegramAPIError as e:
-            # Notify user on error
             sentry_sdk.capture_exception(e)
             await bot.send_message(user_id, text=i18n.get("join-request-error"))
             return
 
-        text = i18n.get(
-            "chat-join-welcome", nickname=user.nickname, chat_title=chat_title
-        )
-
-        # Adding chat description
-        if chat.desc_on_join:
-            text += i18n.get("chat-join-message", text=chat.desc_on_join)
-
-        # Send welcome message
-        await bot.send_message(user_id, text=text)
+        await welcome_dm(container, bot, chat, user, user_id)
     else:
         text = i18n.get("join-request-verify", chat_title=chat_title)
 
         # Sending a message with "Start verification" button with special feature flag
-        keyboard = join_request_kb.get(chat_id=chat_id, chat_title=chat_title)
+        keyboard = join_request_kb.get(i18n, chat_id)
         await bot.send_message(user_id, text, reply_markup=keyboard)

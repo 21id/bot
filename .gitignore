@@ -8,3 +8,5 @@ dev.env
 .venv
 *.env
 .DS_Store
+temp-*
+.codegraph/

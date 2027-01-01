@@ -1,89 +1,140 @@
-import html
-
-import sentry_sdk
-
 from app.bootstrap import Container
+from app.bot.routers.chat.community.identity import render_id_post
 from app.bot.routers.user.search.router import router
 from app.bot.filters.user_verified import UserVerified
-from app.bot.routers.user.registration.keyboards import (
-    student_deeplink as student_deeplink_kb,
-)
+from app.bot.routers.user.search.card import student_card
 from app.bot.i18n.core import I18nContext
+from app.domain.user.user import User
 
-from aiogram import Bot
+from aiogram import Bot, F
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.fsm.context import FSMContext
+from aiogram.types import (
+    KeyboardButton,
+    KeyboardButtonRequestUsers,
+    Message,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+)
 from aiogram.filters import Command, CommandObject
-from aiogram.enums import ParseMode
+from aiogram.enums import ChatType, ParseMode
+
+# Tells this picker's answer apart from the account migration one
+PICK_REQUEST_ID = 2
 
 
-@router.message(Command(commands=["search"]), UserVerified(verified=True))
-async def search(  # noqa: C901
+async def _resolve(message: Message, args: str, container: Container) -> User | None:
+    """Find a student by Telegram ID, nickname, username or replied message."""
+    users = container.user_service
+    if args.isdecimal() and len(args) < 19:
+        return await users.get_by_telegram_id(int(args))
+    if args and not args.startswith("@"):
+        if user := await users.get_by_nickname(args.lower()):
+            return user
+    if args:
+        # A username is often typed without the @
+        username = args.removeprefix("@")
+        user_id = await container.notification_service.find_by_username(username)
+        return await users.get_by_id(user_id) if user_id else None
+    reply = message.reply_to_message
+    if reply and reply.from_user:
+        return await users.get_by_telegram_id(reply.from_user.id)
+    return None
+
+
+def _contact_picker(i18n: I18nContext) -> ReplyKeyboardMarkup:
+    request = KeyboardButtonRequestUsers(
+        request_id=PICK_REQUEST_ID, user_is_bot=False, max_quantity=1
+    )
+    button = KeyboardButton(text=i18n.get("btn-choose-contact"), request_users=request)
+    return ReplyKeyboardMarkup(
+        keyboard=[[button]], resize_keyboard=True, one_time_keyboard=True
+    )
+
+
+@router.message(Command(commands=["find", "search"]), UserVerified(verified=True))
+async def search(
     message: Message,
     command: CommandObject,
     container: Container,
     bot: Bot,
     i18n: I18nContext,
+    db_user: User,
+    state: FSMContext,
 ) -> None:
-    """Search for a 21ID user by nickname, @username, Telegram user ID, or reply."""
-    user = None
-
-    if message.reply_to_message and message.reply_to_message.from_user:
-        target_tg_id = message.reply_to_message.from_user.id
-        user = await container.user_service.get_by_telegram_id(target_tg_id)
-
-    elif command.args:
-        args = command.args.strip()
-
-        if args.startswith("@"):
-            try:
-                chat_info = await bot.get_chat(args)
-                user = await container.user_service.get_by_telegram_id(chat_info.id)
-            except TelegramAPIError:
-                # Username not resolvable by bot
-                pass
-
-        elif args.isdigit():
-            user = await container.user_service.get_by_telegram_id(int(args))
-
-        else:
-            user = await container.user_service.get_by_nickname(args.lower())
-
-    else:
-        await message.reply(i18n.get("search-usage"))
+    """Find one student and offer what can be done about them."""
+    args = (command.args or "").strip()
+    if not args and not message.reply_to_message:
+        # Telegram offers the contact picker in private chats only
+        if message.chat.type != ChatType.PRIVATE:
+            await message.reply(i18n.get("search-usage"))
+            return
+        prompt = await message.answer(
+            i18n.get("search-choose"), reply_markup=_contact_picker(i18n)
+        )
+        await state.update_data(search_prompt_id=prompt.message_id)
         return
 
-    # Invited-but-unregistered users are treated as non-existent
-    if not user or user.is_invited:
+    user = await _resolve(message, args, container)
+    viewer_id = str(db_user.id)
+    if not user or not user.is_verified:
         await message.reply(i18n.get("search-not-found"))
         return
 
-    nickname_html = html.escape(user.nickname)
-    if user.telegram_id:
-        nickname_html = f'<a href="tg://user?id={user.telegram_id}">{nickname_html}</a>'
-    campus = user.campus.short_name if user.campus else "-"
-    local_text = (
-        f"{nickname_html} ({html.escape(str(user.wave_name))}, {html.escape(campus)})"
+    text, keyboard = await student_card(
+        container,
+        bot,
+        user,
+        i18n,
+        viewer_id=viewer_id,
+        private=message.chat.type == ChatType.PRIVATE,
     )
+    await message.answer(text=text, reply_markup=keyboard)
 
-    if user.telegram_id:
+
+@router.message(
+    F.users_shared.request_id == PICK_REQUEST_ID,
+    F.chat.type == ChatType.PRIVATE,
+    UserVerified(verified=True),
+)
+async def contact_chosen(
+    message: Message,
+    container: Container,
+    bot: Bot,
+    i18n: I18nContext,
+    db_user: User,
+    state: FSMContext,
+) -> None:
+    """Show the card of the student behind the chosen contact."""
+    if prompt_id := await state.get_value("search_prompt_id"):
+        await state.update_data(search_prompt_id=None)
         try:
-            chat_info = await bot.get_chat(user.telegram_id)
-            private = chat_info.has_private_forwards
-        except TelegramAPIError as e:
-            sentry_sdk.capture_exception(e)
-            private = True
-        if not private:
-            keyboard = student_deeplink_kb.get(
-                chat_id=user.telegram_id, nickname=user.nickname
-            )
-        else:
-            keyboard = student_deeplink_kb.get(nickname=user.nickname)
-    else:
-        keyboard = student_deeplink_kb.get(nickname=user.nickname)
+            await bot.delete_message(message.chat.id, prompt_id)
+        except TelegramAPIError:
+            # Already deleted, or too old to delete
+            pass
 
+    telegram_id = message.users_shared.users[0].user_id
+    user = await container.user_service.get_by_telegram_id(telegram_id)
+    if not user or not user.is_verified:
+        await message.answer(
+            i18n.get("search-contact-not-found"), reply_markup=ReplyKeyboardRemove()
+        )
+        return
+
+    # A message carries one markup: the first removes the picker, the card has its own
     await message.answer(
-        text=local_text,
-        reply_markup=keyboard,
-        parse_mode=ParseMode.HTML,
+        i18n.get("search-contact-found"), reply_markup=ReplyKeyboardRemove()
     )
+    # A block hides the Telegram link, not the student
+    visibility = await container.notification_service.visibility(str(db_user.id), user)
+    text, keyboard = await render_id_post(
+        container, bot, user, i18n, linkable=visibility.telegram_linkable
+    )
+    await message.answer(text=text, reply_markup=keyboard, parse_mode=ParseMode.HTML)
+
+
+@router.message(Command(commands=["find", "search"]))
+async def search_unverified(message: Message, i18n: I18nContext) -> None:
+    """Search is never anonymous."""
+    await message.reply(i18n.get("notify-not-registered"))

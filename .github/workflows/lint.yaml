@@ -1,10 +1,10 @@
-name: Lint
+name: Quality
 
 on:
   push:
     branches: [develop, main]
   pull_request:
-    branches: [develop, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,30 +12,91 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.12.5"
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
+          enable-cache: true
 
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+      - name: Install locked dependencies
+        run: uv sync --locked
 
       - name: Run flake8
-        run: flake8 app
+        run: uv run --no-sync flake8 app
 
       - name: Check formatting with black
-        run: black --check app
+        run: uv run --no-sync black --check app
 
-      - name: Run mypy
-        # Codebase is not yet strict-clean; keep reporting but do not block merges.
-        # Remove continue-on-error once mypy passes.
+      - name: Type-check new notification, community and invite code
+        run: >-
+          uv run --no-sync mypy --follow-imports=silent
+          app/domain/notification app/domain/mass_invite
+          app/domain/mass_forward app/bot/webhook.py
+          app/bot/routers/admin/handlers/mass_forward.py
+          app/infrastructure/mongodb/repositories/notification.py
+          app/infrastructure/mongodb/repositories/mass_invite.py
+          app/bot/routers/admin/handlers/notifications.py
+          app/bot/routers/user/mass_invite
+          app/bot/routers/user/search/handlers/notify.py
+          app/bot/utilities/email_otp.py
+          app/infrastructure/mongodb/migrations/m006_community_uuids.py
+          app/infrastructure/mongodb/migrations/m007_notification_requests.py
+
+      - name: Report full strict mypy results
+        # Report existing typing errors while they are resolved.
         continue-on-error: true
-        run: mypy app
+        run: uv run --no-sync mypy app
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image (no push)
+        run: docker build --pull -t 21id-bot:ci .
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # Codecov OIDC upload
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.5"
+          python-version: "3.14"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Verify integration test prerequisites
+        run: uv run --no-sync python -c 'import docker; assert docker.from_env().ping()'
+
+      - name: Run unit and integration tests with coverage (90% gate in pyproject.toml)
+        run: uv run --no-sync scripts/test.sh --cov --cov-report=term --cov-report=xml
+
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        if: always()
+        with:
+          use_oidc: true
+          files: coverage.xml

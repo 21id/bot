@@ -150,3 +150,25 @@ async def test_complete_stored_user_verifies(service, user_service, campus):
     record = user_service.verify.await_args.args[1]
     assert record.method == VerificationMethod.INVITE and record.telegram_id == 7
     user_service.upsert.assert_not_awaited()
+
+
+async def test_email_code_has_one_successful_consumer(service):
+    code = (await service.start(EMAIL, "42", "jdoe"))["code"]
+    original_check = service.providers[EMAIL].check
+    both_checking = asyncio.Event()
+    checks = 0
+
+    async def overlapping_check(challenge, response):
+        nonlocal checks
+        checks += 1
+        if checks == 2:
+            both_checking.set()
+        await both_checking.wait()
+        return await original_check(challenge, response)
+
+    with patch.object(service.providers[EMAIL], "check", overlapping_check):
+        results = await asyncio.wait_for(
+            asyncio.gather(*(service.check(EMAIL, "42", code) for _ in range(2))),
+            timeout=5,
+        )
+    assert sum(result is not None and result.passed for result in results) == 1

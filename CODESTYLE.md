@@ -7,7 +7,7 @@ kind of file) and copy its shape. The smallest diff that solves the task wins.
 
 - Python 3.14, **Black** (line length **88**), **flake8** (`.flake8`: annotations,
   Google docstrings, bugbear, return, complexity), **mypy** (`mypy.ini`, strict).
-- Install dev tools with `pip install -r requirements-dev.txt`.
+- Install dev tools with `uv sync --locked`.
 - Every `def` has type hints; void handlers return `-> None` explicitly.
 - Google-style docstring on every public function/class — one line is fine
   (`"""Handling chat joins."""`).
@@ -93,7 +93,7 @@ async def notify_user(
 - All text goes through `i18n.get("key", **placeholders)`; add the key to **every**
   file in `app/bot/locales/` (en, ru, uz, uz_new, tg) with the same placeholders.
 - Style: emoji prefix (👋 ⚠️ ❗️ 🪪 ✅ ❌ ℹ️), short sentences, numbered steps when
-  the user must act, support contact `@megaplov`.
+  the user must act, support through `/help` (never a personal handle).
 - Never put exception text (`str(e)`) into user messages. Users see a generic text
   plus the error UUID; details go to Sentry/Bugsink and the admin.
 - Anything sent with `ParseMode.HTML` escapes data with `html.escape(...)`.
